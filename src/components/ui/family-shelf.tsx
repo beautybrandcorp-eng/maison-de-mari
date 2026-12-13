@@ -228,12 +228,12 @@ export function FamilyShelf() {
                   onClick={() => setSel(f.id)}
                   className="group block w-full text-left"
                 >
-                  {/* ниша: внешняя арка — золотой кант, внутри — снимок */}
+                  {/* ниша: незаметная линия 1 px в тон гипса (как арка на главной), выбранная — приподнята, с тенью */}
                   <span
-                    className={`block rounded-t-full p-[5px] transition-[transform,box-shadow,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    className={`block rounded-t-full p-px transition-[transform,box-shadow,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       on
-                        ? "-translate-y-1.5 bg-[linear-gradient(180deg,#e2c487,#a8803f)] shadow-[0_22px_40px_-22px_rgba(110,80,30,0.55)]"
-                        : "bg-card/70 ring-1 ring-gold/35 group-hover:-translate-y-1 group-hover:ring-gold/70"
+                        ? "-translate-y-1.5 bg-ink/[0.12] shadow-[0_22px_40px_-24px_rgba(110,80,30,0.4)]"
+                        : "bg-ink/[0.07] group-hover:-translate-y-1"
                     }`}
                   >
                     <span className="relative block aspect-[3/4] overflow-hidden rounded-t-full bg-paper">
