@@ -217,25 +217,9 @@ export function PerfumeCarousel({
         transition={{ duration: 0.4, ease: EASE }}
         className={`pointer-events-none absolute inset-x-0 z-10 px-4 text-center sm:top-24 ${children ? "top-[7.25rem]" : "top-[4.75rem]"}`}
       >
-        {/* заголовок — объёмные буквы из чёрного лака (картинка Higgsfield с прозрачным фоном) на гипсовой стене;
-            сам текст — для поиска и экранного чтения */}
+        {/* надпись высечена в гипсовой стене зала (3D-сцена, greek-wall-title.webp); здесь — текст для поиска и экранного чтения */}
         <p className="sr-only">Парфюмерный бутик · Ташкент</p>
         <h1 className="sr-only">Витрина ароматов</h1>
-        <motion.img
-          aria-hidden
-          src={`${BASE}/vitrina/title.webp`}
-          srcSet={`${BASE}/vitrina/title-1200.webp 1200w, ${BASE}/vitrina/title.webp 2400w`}
-          sizes="(min-width: 640px) min(44vw, 40rem), 80vw"
-          width={2400}
-          height={512}
-          alt=""
-          fetchPriority="high"
-          decoding="async"
-          initial={reduce ? false : { opacity: 0, y: 14, scale: 0.97, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-          transition={{ duration: 1.2, ease: EASE, delay: 0.2 }}
-          className="mx-auto h-auto w-[80vw] drop-shadow-[0_8px_12px_rgba(40,32,24,0.2)] sm:w-[min(44vw,40rem)]"
-        />
       </motion.div>
 
       </div>

@@ -2,8 +2,9 @@ import * as THREE from "three";
 
 /**
  * Зал витрины — круглая ротонда из белого гипса, настоящая 3D-сцена вокруг стола (не картинка на фоне):
- * по кругу — гипсовый барельеф «парфюмерных цветов» (магнолии, ирисы, жасмин, тубероза) на шероховатой штукатурке —
- * букеты повторяются по кругу, между ними гладкая штукатурка (Higgsfield GPT Image 2.6, края сведены бесшовно);
+ * по кругу — греческая стена из белого гипса: пролёты между парными коринфскими пилястрами под карнизом, в каждом —
+ * барельеф «парфюмерных цветов» (магнолия, ирис, жасмин, тубероза); на /vitrina пролёт напротив зрителя — с надписью
+ * «Парфюмерный бутик · Ташкент / Витрина ароматов», высеченной в гипсе (Higgsfield GPT Image 2.6, края сведены бесшовно);
  * над стеной — гладкая гипсовая стена; пол — та же штукатурка, вокруг стола врезанные кольца медальона.
  * Когда стол вращается или камера спускается внутрь витрины, зал виден со всех сторон.
  *
@@ -13,7 +14,7 @@ import * as THREE from "three";
 
 const TAU = Math.PI * 2;
 /** соотношение сторон плитки стены (ширина / высота): один букет с полями штукатурки */
-const BAY = 3072 / 1414;
+const BAY = 3072 / 1344;
 /** внутреннее кольцо медальона (stucco-rings.webp: центр колец — центр картинки) — в долях радиуса диска */
 export const MEDAL_RING = 0.55;
 
@@ -29,15 +30,16 @@ export class Rotunda {
   private plain: THREE.MeshBasicMaterial;
   private pal = { t: 1, from: [] as THREE.Color[], to: [] as THREE.Color[] };
   readonly fog: THREE.Fog;
-  /** что стоит на стене прямо напротив зрителя: промежуток между букетами (за надписью витрины) или букет */
-  private gap: boolean;
+  /** пролёт с высеченной надписью напротив зрителя (страница витрины); на главной — обычный пролёт с букетом */
+  private title: THREE.Mesh | null = null;
+  private titleN = 0;
+  private Rmesh = 0;
   private fogFrom = new THREE.Color();
   private fogTo = new THREE.Color();
 
-  constructor(opts: { Rw: number; Rm: number; yFloor: number; base: string; aniso: number; onLoad: () => void; gap?: boolean }) {
+  constructor(opts: { Rw: number; Rm: number; yFloor: number; base: string; aniso: number; onLoad: () => void; title?: boolean }) {
     const { Rw, Rm, yFloor } = opts;
     this.Rw = Rw;
-    this.gap = opts.gap ?? false;
     const k = <T extends { dispose(): void }>(x: T) => (this.keep.push(x), x);
     const tex = (url: string) => {
       const t = k(new THREE.TextureLoader().load(`${opts.base}${url}`, opts.onLoad, undefined, opts.onLoad));
@@ -82,10 +84,20 @@ export class Rotunda {
     );
 
     // стены: букеты по кругу; высоту и число букетов подгоняет fit() под кадр
-    this.wallTex = tex("/room/relief-wall.webp");
+    this.wallTex = tex("/room/greek-wall.webp");
     this.wallTex.wrapS = THREE.RepeatWrapping;
     this.wall = mesh(new THREE.CylinderGeometry(Rw, Rw, 1, 384, 1, true).translate(0, 0.5, 0), mat({ map: this.wallTex, side: THREE.BackSide }));
     this.wall.position.y = yFloor;
+    if (opts.title) {
+      // пролёт с надписью — поверх одного пролёта стены, ровно по его границам (геометрию строит fit())
+      const t = tex("/room/greek-wall-title.webp");
+      // изнутри цилиндра картинка зеркальна — разворачиваем
+      t.repeat.set(-1, 1);
+      t.offset.set(1, 0);
+      this.title = mesh(new THREE.BufferGeometry(), mat({ map: t, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 1);
+      this.title.position.y = yFloor;
+      this.Rmesh = Rw;
+    }
     // над карнизом — гладкая гипсовая стена до потолка
     this.plain = mat({ color: "#edebe6", side: THREE.BackSide });
     this.upper = mesh(new THREE.CylinderGeometry(Rw, Rw, 1, 192, 1, true).translate(0, 0.5, 0), this.plain);
@@ -103,9 +115,18 @@ export class Rotunda {
     const n = Math.max(8, Math.min(28, Math.round((TAU * this.Rw) / (h * BAY))));
     // изнутри цилиндра картинка зеркальна — отрицательный повтор возвращает её как есть
     this.wallTex.repeat.set(-n, 1);
-    // напротив зрителя (u = 0.5, дальняя стена): стык плиток — промежуток штукатурки, середина плитки — букет
-    this.wallTex.offset.x = (n / 2 + (this.gap ? 0 : 0.5)) % 1;
+    // напротив зрителя (u = 0.5, дальняя стена) — середина пролёта
+    this.wallTex.offset.x = (n / 2 + 0.5) % 1;
     this.wall.scale.y = h;
+    if (this.title) {
+      if (n !== this.titleN) {
+        this.titleN = n;
+        this.title.geometry.dispose();
+        // дальняя стена — угол π; пролёт занимает 1/n круга
+        this.title.geometry = new THREE.CylinderGeometry(this.Rmesh, this.Rmesh, 1, 48, 1, true, Math.PI - Math.PI / n, TAU / n).translate(0, 0.5, 0);
+      }
+      this.title.scale.y = h;
+    }
     this.upper.position.y = this.wall.position.y + h;
   }
 
@@ -141,6 +162,7 @@ export class Rotunda {
   }
 
   dispose() {
+    this.title?.geometry.dispose();
     this.keep.forEach((x) => x.dispose());
     this.group.clear();
   }
