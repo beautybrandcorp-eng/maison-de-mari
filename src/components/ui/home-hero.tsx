@@ -126,7 +126,7 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
         className="mx-auto w-full max-w-[29rem] lg:max-w-[31rem]"
       >
         <div className="group">
-          <div className="rounded-t-full bg-[linear-gradient(180deg,#e2c487,#a8803f)] p-[6px] shadow-[0_40px_70px_-40px_rgba(110,80,30,0.6)]">
+          <div className="rounded-t-full bg-ink/[0.07] p-px shadow-[0_40px_70px_-45px_rgba(110,80,30,0.35)]">
             <div className="relative aspect-[4/5] overflow-hidden rounded-t-full bg-paper">
               {/* кадр витрины — пока живая не загрузилась (и если WebGL нет) */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
