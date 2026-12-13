@@ -135,3 +135,41 @@ body {
     background-position: 0% 0;
   }
 }
+
+/* цифры первого экрана (hero-stats.tsx): золотая фольга на светлом фоне, блик пробегает по очереди */
+.mdm-foil {
+  background: linear-gradient(100deg, #7d5a22 0%, #a98338 28%, #e9cf8f 44%, #fff3d2 50%, #e9cf8f 56%, #a98338 72%, #7d5a22 100%);
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  /* курсив выходит за край — не обрезаем хвосты букв */
+  padding-right: 0.12em;
+  margin-right: -0.12em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mdm-foil {
+    animation: mdm-shine 6s ease-in-out infinite;
+  }
+}
+
+/* блик, который изредка пробегает по главной кнопке */
+.mdm-sheen {
+  background: linear-gradient(105deg, transparent 35%, rgb(255 236 196 / 0.38) 48%, rgb(255 255 255 / 0.55) 50%, rgb(255 236 196 / 0.38) 52%, transparent 65%);
+  transform: translateX(-120%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mdm-sheen {
+    animation: mdm-sheen 5.5s cubic-bezier(0.4, 0, 0.2, 1) 2.2s infinite;
+  }
+}
+@keyframes mdm-sheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  28%,
+  100% {
+    transform: translateX(120%);
+  }
+}

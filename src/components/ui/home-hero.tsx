@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { quality, useQuality } from "@/lib/quality";
+import { HeroStats } from "./hero-stats";
 
 /**
  * Первый экран главной — обычная страница бутика: слева слоган, что продаём и две кнопки,
@@ -89,6 +90,8 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
             href="/vitrina/"
             className="group relative inline-flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink sm:w-auto"
           >
+            {/* золотой блик изредка пробегает по кнопке; при наведении она заливается золотом снизу */}
+            <span aria-hidden className="mdm-sheen pointer-events-none absolute inset-0" />
             <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
             <span className="relative">Войти в витрину</span>
             <svg aria-hidden viewBox="0 0 24 24" className="relative size-4 transition-transform duration-500 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
@@ -103,19 +106,7 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
           </Link>
         </motion.div>
 
-        <motion.dl {...rise(4)} className="mx-auto mt-12 grid max-w-[32rem] grid-cols-3 divide-x divide-gold/25 border-t border-gold/30 pt-7 lg:mx-0">
-          {[
-            [String(count), "ароматов"],
-            [String(brands), "брендов"],
-            ["5 · 10", "мл распив"],
-          ].map(([n, l]) => (
-            <div key={l} className="px-2 text-center first:pl-0 lg:px-6 lg:text-left">
-              <dt className="sr-only">{l}</dt>
-              <dd className="font-serif text-[clamp(2.1rem,3.4vw,2.75rem)] italic leading-none text-gold tabular-nums">{n}</dd>
-              <dd className="mt-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-soft">{l}</dd>
-            </div>
-          ))}
-        </motion.dl>
+        <HeroStats count={count} brands={brands} delay={0.55} />
       </div>
 
       {/* арка-ниша с кадром витрины */}
