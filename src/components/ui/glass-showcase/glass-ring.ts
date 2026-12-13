@@ -356,7 +356,44 @@ export class GlassRing {
     this.portrait = !this.hero && aspect < 0.85;
     const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const span = this.R + HT * 0.45;
-    if (this.portrait && this.n > 3) {
+    if (this.hero && this.n > 3) {
+      // арка на главной: барабан стола целиком — столешница и цоколь не режутся по бокам, низ над кнопкой
+      const Rt = this.living.Rt + 0.05;
+      const yb = this.living.yFloor;
+      const p = new THREE.Vector3();
+      // края барабана в кадре: ширина (по модулю x) и самая низкая точка цоколя
+      const edges = (dist: number, ly: number) => {
+        this.camera.position.set(0, HT * 0.5 + dist * 0.22, dist);
+        this.camera.lookAt(0, ly, 0);
+        this.camera.updateMatrixWorld();
+        let wide = 0;
+        let low = 1;
+        for (let j = 0; j < 32; j++) {
+          const a = (j / 32) * Math.PI * 2;
+          for (const y of [0, yb]) {
+            p.set(Math.sin(a) * Rt, y, Math.cos(a) * Rt).project(this.camera);
+            wide = Math.max(wide, Math.abs(p.x));
+            low = Math.min(low, p.y);
+          }
+        }
+        return { wide, low };
+      };
+      let dist = (HT * 1.35) / t;
+      let ly = HT * 0.15;
+      for (let k = 0; k < 160; k++) {
+        const e = edges(dist, ly);
+        if (e.wide <= 0.93 && e.low >= -0.7) break;
+        dist *= 1.02;
+      }
+      // стол — ближе к кнопке внизу, над ним больше стены с барельефом
+      for (let k = 0; k < 80; k++) {
+        const e = edges(dist, ly + HT * 0.03);
+        if (e.low < -0.7 || e.wide > 0.93) break;
+        ly += HT * 0.03;
+      }
+      this.base.pos.set(0, HT * 0.5 + dist * 0.22, dist);
+      this.base.look.set(0, ly, 0);
+    } else if (this.portrait && this.n > 3) {
       // телефон: всё кольцо целиком, тот же вид, что на компьютере, — по ширине экрана с небольшим полем
       const ro = this.living.ro + 0.3;
       const p = new THREE.Vector3();
