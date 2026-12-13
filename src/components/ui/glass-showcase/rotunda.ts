@@ -34,10 +34,12 @@ export class Rotunda {
   private title: THREE.Mesh | null = null;
   private titleN = 0;
   private Rmesh = 0;
+  /** во сколько раз пролёт с надписью крупнее обычного (арка на главной: видна только надпись, колонны — за краями арки) */
+  private titleScale = 1;
   private fogFrom = new THREE.Color();
   private fogTo = new THREE.Color();
 
-  constructor(opts: { Rw: number; Rm: number; yFloor: number; base: string; aniso: number; onLoad: () => void; title?: boolean }) {
+  constructor(opts: { Rw: number; Rm: number; yFloor: number; base: string; aniso: number; onLoad: () => void; title?: boolean; titleScale?: number }) {
     const { Rw, Rm, yFloor } = opts;
     this.Rw = Rw;
     const k = <T extends { dispose(): void }>(x: T) => (this.keep.push(x), x);
@@ -97,6 +99,7 @@ export class Rotunda {
       this.title = mesh(new THREE.BufferGeometry(), mat({ map: t, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 1);
       this.title.position.y = yFloor;
       this.Rmesh = Rw;
+      this.titleScale = opts.titleScale ?? 1;
     }
     // над карнизом — гладкая гипсовая стена до потолка
     this.plain = mat({ color: "#edebe6", side: THREE.BackSide });
@@ -123,9 +126,12 @@ export class Rotunda {
         this.titleN = n;
         this.title.geometry.dispose();
         // дальняя стена — угол π; пролёт занимает 1/n круга
-        this.title.geometry = new THREE.CylinderGeometry(this.Rmesh, this.Rmesh, 1, 48, 1, true, Math.PI - Math.PI / n, TAU / n).translate(0, 0.5, 0);
+        const k = this.titleScale;
+        this.title.geometry = new THREE.CylinderGeometry(this.Rmesh, this.Rmesh, 1, 48, 1, true, Math.PI - (Math.PI * k) / n, (TAU * k) / n).translate(0, 0.5, 0);
       }
-      this.title.scale.y = h;
+      // верх пролёта — по карнизу стены; если пролёт крупнее, его низ уходит под пол
+      this.title.scale.y = h * this.titleScale;
+      this.title.position.y = this.wall.position.y + h - h * this.titleScale;
     }
     this.upper.position.y = this.wall.position.y + h;
   }

@@ -128,10 +128,11 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
         <div className="group">
           <div className="rounded-t-full bg-ink/[0.07] p-px shadow-[0_40px_70px_-45px_rgba(110,80,30,0.35)]">
             <div className="relative aspect-[4/5] overflow-hidden rounded-t-full bg-paper">
-              {/* кадр витрины — пока живая не загрузилась (и если WebGL нет) */}
+              {/* кадр витрины — пока живая не загрузилась (и если WebGL нет); при смене сцены — новый файл с новым именем,
+                  иначе браузер на секунду покажет старый кадр из кэша */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`${BASE}/home/vitrina-gips.webp`}
+                src={`${BASE}/home/vitrina-arch-2.webp`}
                 alt=""
                 fetchPriority="high"
                 decoding="async"
