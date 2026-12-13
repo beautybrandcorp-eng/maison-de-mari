@@ -215,7 +215,7 @@ export class GlassRing {
     const Rm = (this.living.Rt * 1.1) / MEDAL_RING;
     // зал просторный: стол стоит посередине, между медальоном и стенами — свободный гипсовый пол
     // на витрине за надписью — промежуток между букетами, в арке на главной — букет посередине
-    this.room = new Rotunda({ Rw: this.living.Rt * 3.3, Rm, yFloor: this.living.yFloor, base: this.root, aniso, onLoad: wake, title: !this.hero });
+    this.room = new Rotunda({ Rw: this.living.Rt * 3.3, Rm, yFloor: this.living.yFloor, base: this.root, aniso, onLoad: wake, title: true });
     this.scene.add(this.room.group);
     this.scene.fog = this.room.fog;
     this.room.setDark(getTheme() === "dark", true);
@@ -401,8 +401,8 @@ export class GlassRing {
     const far = this.room.Rw;
     const rd = this.ray.ray.direction;
     const yTop = this.base.pos.y + (rd.y * (this.base.pos.z + far)) / Math.max(0.05, -rd.z);
-    // на витрине карниз с высеченной надписью — ниже шапки сайта, над ним гладкая стена; в арке главной — до верха кадра
-    this.room.fit(Math.min(far * 1.6, Math.max(far * 0.35, (yTop - this.living.yFloor) * (this.hero ? 0.97 : 0.8))));
+    // карниз с высеченной надписью — ниже шапки сайта (витрина) и ниже скругления арки (главная), над ним гладкая стена
+    this.room.fit(Math.min(far * 1.6, Math.max(far * 0.2, (yTop - this.living.yFloor) * (this.hero ? 0.8 : 0.78))));
     const bd = this.base.pos.length();
     this.room.setFog(bd + this.living.Rt, bd + far * 7);
 
