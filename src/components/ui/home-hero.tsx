@@ -132,7 +132,7 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
                   иначе браузер на секунду покажет старый кадр из кэша */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`${BASE}/home/vitrina-arch-2.webp`}
+                src={`${BASE}/home/vitrina-arch-3.webp`}
                 alt=""
                 fetchPriority="high"
                 decoding="async"
