@@ -109,6 +109,10 @@ export function applyRow(a: AromaWithImages, o?: AromaRow): LiveAroma {
   const variants = o.variants?.length ? o.variants : a.variants;
   return {
     ...a,
+    // название и описание, исправленные в админке (пусто — как в коде)
+    brand: o.brand ?? a.brand,
+    name: o.name ?? a.name,
+    description: o.description ? { ru: o.description, uz: o.description } : a.description,
     variants,
     price: variants?.length ? Math.min(...variants.map((v) => v.price)) : a.price,
     bottle: o.bottle ?? a.bottle,

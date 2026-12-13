@@ -1,0 +1,208 @@
+/* Админка — та же тема, что у BeautyBrand: «тёмный бутик» (шоколад, золото, светлая бумага для текста)
+   и светлая — переключатель внизу меню, выбор запоминается в браузере (html[data-admin-theme]). */
+.admin {
+  --a-bg: #15100d;
+  --a-panel: #1e1713;
+  --a-raised: #282019;
+  --a-line: rgba(207, 174, 120, 0.14);
+  --a-line-strong: rgba(207, 174, 120, 0.32);
+  --a-text: #f3ebe1;
+  --a-muted: #b3a497;
+  --a-gold: #cfae78;
+  --a-gold-deep: #b8925a;
+  --a-rose: #d27a8f;
+  --a-green: #8fc19a;
+  --a-amber: #e2b866;
+  --a-blue: #9fb7d9;
+  --a-grey: #8a7d73;
+  --a-on-gold: #1b120f;
+  --a-placeholder: #7f7166;
+  --a-glow: rgba(207, 174, 120, 0.08);
+  color-scheme: dark;
+  background:
+    radial-gradient(1200px 600px at 85% -10%, var(--a-glow), transparent 60%),
+    var(--a-bg);
+  color: var(--a-text);
+  font-family: var(--font-jost), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 300ms ease, color 300ms ease;
+}
+/* Светлая тема: молочная бумага, белые панели, золото темнее — чтобы текст читался */
+html[data-admin-theme="light"] .admin {
+  --a-bg: #f6f1ea;
+  --a-panel: #ffffff;
+  --a-raised: #efe6da;
+  --a-line: rgba(110, 80, 45, 0.14);
+  --a-line-strong: rgba(110, 80, 45, 0.3);
+  --a-text: #2a1a15;
+  --a-muted: #6f5f54;
+  --a-gold: #96702f;
+  --a-gold-deep: #7d5c24;
+  --a-rose: #b04a63;
+  --a-green: #3d8450;
+  --a-amber: #a0711a;
+  --a-blue: #3f6aa3;
+  --a-grey: #7a6d63;
+  --a-on-gold: #ffffff;
+  --a-placeholder: #9a8b80;
+  --a-glow: rgba(207, 174, 120, 0.22);
+  color-scheme: light;
+}
+html[data-admin-theme="light"] .admin .a-panel {
+  box-shadow: 0 1px 2px rgba(42, 26, 21, 0.04), 0 12px 30px -22px rgba(42, 26, 21, 0.25);
+}
+html[data-admin-theme="light"] .admin .a-btn-gold:hover {
+  background: var(--a-gold-deep);
+}
+.admin ::selection {
+  background: rgba(207, 174, 120, 0.35);
+  color: var(--a-text);
+}
+.admin :focus-visible {
+  outline: 2px solid var(--a-gold);
+  outline-offset: 2px;
+}
+.admin * {
+  scrollbar-color: var(--a-raised) transparent;
+}
+/* заголовки — Jost, чуть плотнее (как в админке BeautyBrand) */
+.admin .font-display {
+  font-family: var(--font-jost), system-ui, sans-serif;
+  letter-spacing: -0.025em;
+  font-weight: 400;
+}
+
+@layer components {
+  .a-panel {
+    background: var(--a-panel);
+    border: 1px solid var(--a-line);
+    border-radius: 18px;
+  }
+  .a-input {
+    width: 100%;
+    min-height: 2.9rem;
+    padding: 0.65rem 0.9rem;
+    border-radius: 12px;
+    border: 1px solid var(--a-line-strong);
+    background: var(--a-bg);
+    color: var(--a-text);
+    font-size: 16px;
+  }
+  .a-input::placeholder {
+    color: var(--a-placeholder);
+  }
+  .a-input:focus {
+    outline: none;
+    border-color: var(--a-gold);
+  }
+  .a-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      transform 100ms ease;
+  }
+  .a-btn:active {
+    transform: scale(0.97);
+  }
+  .a-btn:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .a-btn-gold {
+    background: var(--a-gold);
+    color: var(--a-on-gold);
+  }
+  .a-btn-gold:hover {
+    background: #e0c493;
+  }
+  .a-btn-line {
+    border: 1px solid var(--a-line-strong);
+    color: var(--a-text);
+  }
+  .a-btn-line:hover {
+    border-color: var(--a-gold);
+    color: var(--a-gold);
+  }
+  .a-btn-quiet {
+    color: var(--a-muted);
+  }
+  .a-btn-quiet:hover {
+    color: var(--a-text);
+    background: var(--a-raised);
+  }
+  .a-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .a-chip::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .a-tab[aria-current="page"],
+  .a-tab[aria-pressed="true"] {
+    background: var(--a-raised);
+    color: var(--a-text);
+  }
+  .a-tab[aria-current="page"] .a-tab-mark {
+    background: var(--a-gold);
+  }
+  .a-num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}
+
+@keyframes a-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.a-in {
+  animation: a-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .a-in {
+    animation: none;
+  }
+}
+
+/* печать чека из раздела «Чеки»: на бумаге — только сам чек */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .a-print,
+  .a-print * {
+    visibility: visible !important;
+  }
+  .a-print {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    box-shadow: none !important;
+  }
+}

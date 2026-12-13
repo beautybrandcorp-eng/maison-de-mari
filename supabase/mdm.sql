@@ -120,10 +120,50 @@ begin
 end $$;
 revoke execute on function public.mdm_stamp() from public, anon, authenticated;
 
+-- ——— чеки: обмен и возврат по номеру заказа (раздел «Чеки» в админке) ———
+alter table public.mdm_orders add column if not exists after_sale text check (after_sale in ('exchange', 'refund'));
+alter table public.mdm_orders add column if not exists after_sale_note text check (char_length(after_sale_note) <= 1000);
+alter table public.mdm_orders add column if not exists after_sale_at timestamptz;
+alter table public.mdm_orders add column if not exists after_sale_by text;
+create index if not exists mdm_orders_code on public.mdm_orders (code);
+-- посетитель не может прислать заказ с готовой отметкой обмена
+drop policy if exists "mdm_orders: submit" on public.mdm_orders;
+create policy "mdm_orders: submit" on public.mdm_orders
+  for insert to anon, authenticated
+  with check (status = 'new' and note is null and updated_by is null and after_sale is null and after_sale_by is null);
+
+-- кто менял заказ и кто оформил обмен или возврат
+create or replace function public.mdm_orders_stamp() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.updated_by := public.my_name();
+  new.updated_at := now();
+  if new.after_sale is distinct from old.after_sale then
+    new.after_sale_by := case when new.after_sale is null then null else public.my_name() end;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.mdm_orders_stamp() from public, anon, authenticated;
 drop trigger if exists mdm_orders_stamp on public.mdm_orders;
-create trigger mdm_orders_stamp before update on public.mdm_orders for each row execute function public.mdm_stamp();
+create trigger mdm_orders_stamp before update on public.mdm_orders for each row execute function public.mdm_orders_stamp();
+
+-- кто добавил аромат (ставится один раз) и кто правил последней
+alter table public.mdm_aromas add column if not exists created_by text;
+create or replace function public.mdm_aromas_stamp() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_by := public.my_name();
+  else
+    new.created_by := old.created_by;
+  end if;
+  new.updated_by := public.my_name();
+  new.updated_at := now();
+  return new;
+end $$;
+revoke execute on function public.mdm_aromas_stamp() from public, anon, authenticated;
 drop trigger if exists mdm_aromas_stamp on public.mdm_aromas;
-create trigger mdm_aromas_stamp before insert or update on public.mdm_aromas for each row execute function public.mdm_stamp();
+create trigger mdm_aromas_stamp before insert or update on public.mdm_aromas for each row execute function public.mdm_aromas_stamp();
 drop trigger if exists mdm_news_stamp on public.mdm_news;
 create trigger mdm_news_stamp before insert or update on public.mdm_news for each row execute function public.mdm_stamp();
 
@@ -136,3 +176,60 @@ create policy "mdm-images: admin write" on storage.objects
   for all to authenticated
   using (bucket_id = 'mdm-images' and public.is_admin())
   with check (bucket_id = 'mdm-images' and public.is_admin());
+
+-- ——— отзывы об ароматах (раздел «Отзывы» в админке) ———
+-- посетитель может только прислать отзыв «на проверке»; на сайте видны только опубликованные
+create table if not exists public.mdm_reviews (
+  id            uuid primary key default gen_random_uuid(),
+  created_at    timestamptz not null default now(),
+  slug          text not null check (char_length(slug) between 1 and 120),   -- аромат
+  name          text not null check (char_length(name) between 1 and 60),
+  rating        smallint not null check (rating between 1 and 5),
+  text          text not null check (char_length(text) between 3 and 1500),
+  status        text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  moderated_by  text,
+  moderated_at  timestamptz
+);
+create index if not exists mdm_reviews_slug on public.mdm_reviews (slug, created_at desc) where status = 'approved';
+alter table public.mdm_reviews enable row level security;
+drop policy if exists "mdm_reviews: read" on public.mdm_reviews;
+create policy "mdm_reviews: read" on public.mdm_reviews
+  for select to anon, authenticated using (status = 'approved' or public.is_admin());
+drop policy if exists "mdm_reviews: submit" on public.mdm_reviews;
+create policy "mdm_reviews: submit" on public.mdm_reviews
+  for insert to anon, authenticated with check (status = 'pending' and moderated_by is null);
+drop policy if exists "mdm_reviews: admin moderate" on public.mdm_reviews;
+create policy "mdm_reviews: admin moderate" on public.mdm_reviews
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "mdm_reviews: admin delete" on public.mdm_reviews;
+create policy "mdm_reviews: admin delete" on public.mdm_reviews
+  for delete to authenticated using (public.is_admin());
+grant select, insert on public.mdm_reviews to anon, authenticated;
+grant update, delete on public.mdm_reviews to authenticated;
+
+-- кто проверил отзыв
+create or replace function public.mdm_reviews_stamp() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status then
+    new.moderated_by := public.my_name();
+    new.moderated_at := now();
+  end if;
+  return new;
+end $$;
+revoke execute on function public.mdm_reviews_stamp() from public, anon, authenticated;
+drop trigger if exists mdm_reviews_stamp on public.mdm_reviews;
+create trigger mdm_reviews_stamp before update on public.mdm_reviews for each row execute function public.mdm_reviews_stamp();
+
+-- ——— сотрудницы: те же три аккаунта, что в BeautyBrand (почты — как в src/components/admin/staff.tsx) ———
+-- Аккаунты создаются в Supabase → Authentication → Users (почта + пароль, «Auto Confirm User»).
+-- Если staff.sql BeautyBrand уже выполнялся — строка ничего не меняет.
+insert into public.admins (user_id, name)
+select u.id, s.name
+from (values
+  ('malika@beautybrand.uz', 'Малика'),
+  ('dilnoza@beautybrand.uz', 'Дилноза'),
+  ('sevara@beautybrand.uz', 'Севара')
+) as s (email, name)
+join auth.users u on lower(u.email) = s.email
+on conflict (user_id) do update set name = excluded.name;

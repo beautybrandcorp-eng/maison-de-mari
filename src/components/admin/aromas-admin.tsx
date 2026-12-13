@@ -3,315 +3,225 @@
 import { useMemo, useState } from "react";
 import { aromas } from "@/data/aromas";
 import { photoSrc } from "@/data/photos";
-import type { AromaRow } from "@/lib/live";
-import { slugify, sumFmt, type Api } from "./data";
+import { AddAroma, type EditTarget } from "./add-aroma";
+import { sum, type Api, type AromaRowEx } from "./data";
+import { StaffBadge } from "./staff";
+
+type Item = {
+  slug: string;
+  brand: string;
+  name: string;
+  image: string;
+  variants?: { label: string; price: number }[];
+  usd?: { label: string; usd: number }[];
+  bottle?: string;
+  description: string;
+  soldOut: boolean;
+  origin: "catalog" | "edited" | "admin";
+  hidden?: boolean;
+  by?: string | null;
+  createdBy?: string | null;
+  original?: { brand: string; name: string; description: string };
+};
+
+type Show = "all" | "stock" | "sold" | "edited" | "admin";
+const SHOW: [Show, string][] = [
+  ["all", "Все ароматы"],
+  ["stock", "В наличии"],
+  ["sold", "Нет в наличии"],
+  ["edited", "Изменённые"],
+  ["admin", "Из админки"],
+];
 
 /**
- * Ароматы: у ароматов сайта меняются цены распива, «нет в наличии» и цена полного флакона (строка в mdm_aromas
- * с тем же slug, extra = false). Новый аромат добавляется целиком: бренд, название, описание, фото, цены —
- * он появляется в поиске, избранном и на своей странице /aromat/?s=… Удалить можно только новые; у ароматов сайта
- * «Сбросить» возвращает цены из кода.
+ * Ароматы — как «Товары» в админке BeautyBrand: все ароматы сайта и добавленные через админку, поиск,
+ * «Редактировать» (цены распива, флакон, наличие, название, описание) — правки сразу видны на сайте.
  */
-type Draft = { variants: { label: string; price: string }[]; bottle: string; sold_out: boolean };
-
-const toDraft = (variants: { label: string; price: number }[] | undefined | null, bottle: string | null | undefined, sold: boolean): Draft => ({
-  variants: (variants ?? []).map((v) => ({ label: v.label, price: String(v.price) })),
-  bottle: bottle ?? "",
-  sold_out: sold,
-});
-
-export function AromasAdmin({ api, rows, onChange }: { api: Api; rows: AromaRow[]; onChange: () => void }) {
+export function AromasAdmin({ api, rows, onAdd, onChange }: { api: Api; rows: AromaRowEx[]; onAdd: () => void; onChange: () => void }) {
   const [q, setQ] = useState("");
-  const [adding, setAdding] = useState(false);
-  const by = useMemo(() => new Map(rows.map((r) => [r.slug, r])), [rows]);
-  const extras = rows.filter((r) => r.extra);
-  const s = q.trim().toLowerCase();
-  const match = (t: string) => !s || t.toLowerCase().includes(s);
+  const [show, setShow] = useState<Show>("all");
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [error, setError] = useState("");
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label className="relative block sm:w-80">
-          <span className="sr-only">Найти аромат</span>
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Бренд или название"
-            className="h-11 w-full rounded-full bg-card px-5 text-[14px] ring-1 ring-ink/10 outline-none! placeholder:text-soft/70 focus:ring-2 focus:ring-gold"
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => setAdding((v) => !v)}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ink px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-night"
-        >
-          <span aria-hidden className="text-[16px] leading-none">{adding ? "×" : "+"}</span>
-          {adding ? "Закрыть" : "Добавить аромат"}
-        </button>
-      </div>
+  const all = useMemo<Item[]>(() => {
+    const by = new Map(rows.map((r) => [r.slug, r]));
+    const catalog = aromas.map((a): Item => {
+      const r = by.get(a.slug);
+      const original = { brand: a.brand, name: a.name, description: a.description.ru };
+      const base: Item = { slug: a.slug, brand: a.brand, name: a.name, image: photoSrc(a.slug), variants: a.variants, usd: a.usd, bottle: a.bottle, description: a.description.ru, soldOut: false, origin: "catalog", original };
+      if (!r) return base;
+      return {
+        ...base,
+        brand: r.brand ?? a.brand,
+        name: r.name ?? a.name,
+        description: r.description ?? a.description.ru,
+        variants: r.variants?.length ? r.variants : a.variants,
+        bottle: r.bottle ?? a.bottle,
+        soldOut: r.sold_out,
+        origin: "edited",
+        by: r.updated_by,
+      };
+    });
+    const known = new Set(aromas.map((a) => a.slug));
+    const added = rows
+      .filter((r) => r.extra && !known.has(r.slug))
+      .map(
+        (r): Item => ({
+          slug: r.slug,
+          brand: r.brand ?? "",
+          name: r.name ?? r.slug,
+          image: r.image ?? "",
+          variants: r.variants ?? undefined,
+          bottle: r.bottle ?? undefined,
+          description: r.description ?? "",
+          soldOut: r.sold_out,
+          origin: "admin",
+          hidden: !r.published,
+          createdBy: r.created_by,
+          by: r.updated_by,
+        }),
+      );
+    // сначала добавленные и изменённые сотрудницами — их видно сразу
+    return [...added, ...catalog.filter((p) => p.origin === "edited"), ...catalog.filter((p) => p.origin === "catalog")];
+  }, [rows]);
 
-      {adding && (
-        <NewAroma
-          api={api}
-          taken={new Set([...aromas.map((a) => a.slug), ...rows.map((r) => r.slug)])}
-          onDone={() => {
-            setAdding(false);
-            onChange();
-          }}
-        />
-      )}
+  const list = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return all.filter(
+      (p) =>
+        (show === "all" || (show === "stock" && !p.soldOut) || (show === "sold" && p.soldOut) || p.origin === show) &&
+        (!query || `${p.brand} ${p.name}`.toLowerCase().includes(query)),
+    );
+  }, [q, show, all]);
 
-      {extras.some((r) => match(`${r.brand} ${r.name}`)) && (
-        <section>
-          <h2 className="mb-3 text-[11px] font-medium uppercase tracking-[0.22em] text-soft">Добавлены в админке</h2>
-          <ul className="space-y-2.5">
-            {extras
-              .filter((r) => match(`${r.brand} ${r.name}`))
-              .map((r) => (
-                <AromaLine
-                  key={r.slug}
-                  api={api}
-                  slug={r.slug}
-                  title={`${r.brand} — ${r.name}`}
-                  img={r.image ?? ""}
-                  base={toDraft(r.variants, r.bottle, r.sold_out)}
-                  row={r}
-                  extra
-                  onChange={onChange}
-                />
-              ))}
-          </ul>
-        </section>
-      )}
+  const startEdit = (p: Item) => {
+    document.getElementById("admin-root")?.scrollTo({ top: 0 });
+    setEditing({
+      slug: p.slug,
+      isCatalog: p.origin !== "admin",
+      hasEdit: p.origin === "edited",
+      aroma: { brand: p.brand, name: p.name, variants: p.variants, usd: p.usd, bottle: p.bottle, description: p.description, image: p.image, soldOut: p.soldOut },
+      original: p.original,
+      onDone: () => setEditing(null),
+    });
+  };
 
-      <section>
-        <h2 className="mb-3 text-[11px] font-medium uppercase tracking-[0.22em] text-soft">Ароматы сайта · {aromas.length}</h2>
-        <ul className="space-y-2.5">
-          {aromas
-            .filter((a) => match(`${a.brand} ${a.name}`))
-            .map((a) => {
-              const r = by.get(a.slug);
-              const variants = r?.variants?.length ? r.variants : (a.variants ?? []);
-              return (
-                <AromaLine
-                  key={a.slug}
-                  api={api}
-                  slug={a.slug}
-                  title={`${a.brand} — ${a.name}`}
-                  img={photoSrc(a.slug)}
-                  base={toDraft(variants, r?.bottle ?? a.bottle, r?.sold_out ?? false)}
-                  row={r}
-                  ask={!!(a.usd || a.ask)}
-                  onChange={onChange}
-                />
-              );
-            })}
-        </ul>
-      </section>
-    </div>
-  );
-}
-
-function AromaLine({
-  api,
-  slug,
-  title,
-  img,
-  base,
-  row,
-  extra,
-  ask,
-  onChange,
-}: {
-  api: Api;
-  slug: string;
-  title: string;
-  img: string;
-  base: Draft;
-  row?: AromaRow;
-  extra?: boolean;
-  ask?: boolean;
-  onChange: () => void;
-}) {
-  const [d, setD] = useState(base);
-  const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(d) !== JSON.stringify(base);
-  const bad = d.variants.some((v) => !/^\d{3,9}$/.test(v.price.replace(/\s/g, "")));
-
-  const save = async () => {
-    setBusy(true);
+  // «нет в наличии» — одной кнопкой прямо из списка
+  const toggleStock = async (p: Item) => {
+    setError("");
     try {
-      await api.saveAroma({
-        slug,
-        extra: !!extra,
-        variants: d.variants.length ? d.variants.map((v) => ({ label: v.label, price: Number(v.price.replace(/\s/g, "")) })) : null,
-        bottle: d.bottle.trim() || null,
-        sold_out: d.sold_out,
-      });
+      await api.saveAroma({ slug: p.slug, extra: p.origin === "admin", sold_out: !p.soldOut });
       onChange();
     } catch {
-      alert("Не сохранилось — проверьте интернет и попробуйте ещё раз");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const remove = async () => {
-    if (!confirm(extra ? `Удалить «${title}» с сайта?` : `Вернуть «${title}» цены и наличие из кода сайта?`)) return;
-    setBusy(true);
-    try {
-      await api.deleteAroma(slug);
-      onChange();
-    } finally {
-      setBusy(false);
+      setError("Изменение не сохранилось. Проверьте интернет и попробуйте ещё раз.");
     }
   };
 
+  if (editing) return <AddAroma key={editing.slug} api={api} rows={rows} onSaved={onChange} edit={editing} />;
+
+  const price = (p: Item) =>
+    p.variants?.length ? p.variants.map((v) => `${v.label} — ${sum(v.price)}`) : p.usd?.length ? p.usd.map((u) => `${u.label} — ${u.usd} $`) : ["по запросу"];
+  const href = (p: Item) => (p.origin === "admin" ? `/aromat/?s=${p.slug}` : `/aromaty/${p.slug}/`);
+
   return (
-    <li className={`grid gap-4 rounded-2xl bg-card p-4 ring-1 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] sm:items-center sm:p-5 ${d.sold_out ? "ring-ink/[0.07] opacity-80" : "ring-ink/[0.07]"}`}>
-      <span className="hidden size-14 place-items-center rounded-xl bg-paper p-1 sm:grid">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {img && <img src={img} alt="" loading="lazy" className="size-full object-contain" />}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate text-[15px] text-ink">
-          {title}
-          {row?.updated_by && <span className="ml-2 text-[12px] text-soft">· правил(а) {row.updated_by}</span>}
+    <>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-display text-3xl font-medium sm:text-4xl">Ароматы</h1>
+        <button type="button" className="a-btn a-btn-gold" onClick={onAdd}>
+          + Добавить аромат
+        </button>
+      </div>
+      <p className="a-panel mb-5 px-4 py-3 text-sm text-[var(--a-muted)]">
+        Здесь все {all.length} ароматов сайта. Любой можно изменить кнопкой «Редактировать» — цены распива, полный флакон, наличие, название, описание.
+        Изменения видны на сайте сразу, без пересборки. Новые ароматы — кнопкой «Добавить аромат».
+      </p>
+      {error ? (
+        <p className="a-panel mb-4 border-[var(--a-rose)]/40 px-4 py-3 text-sm text-[var(--a-rose)]" role="alert">
+          {error}
         </p>
-        <div className="mt-2.5 flex flex-wrap items-end gap-3">
-          {ask && !d.variants.length && <span className="text-[13px] text-soft">Цена по запросу / флакон в $ — меняется в коде</span>}
-          {d.variants.map((v, i) => (
-            <label key={v.label} className="block">
-              <span className="block text-[11px] text-soft">Распив {v.label}, сум</span>
-              <input
-                inputMode="numeric"
-                value={v.price}
-                onChange={(e) => setD({ ...d, variants: d.variants.map((x, k) => (k === i ? { ...x, price: e.target.value } : x)) })}
-                className="mt-1 h-10 w-32 rounded-xl bg-paper px-3 text-[14px] tabular-nums ring-1 ring-ink/10 outline-none! focus:ring-2 focus:ring-gold"
-              />
-            </label>
+      ) : null}
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
+        <input className="a-input sm:max-w-sm" type="search" placeholder="Поиск по названию или бренду" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Поиск ароматов" />
+        <select className="a-input sm:max-w-56" value={show} onChange={(e) => setShow(e.target.value as Show)} aria-label="Показать">
+          {SHOW.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
           ))}
-          <label className="block">
-            <span className="block text-[11px] text-soft">Полный флакон</span>
-            <input
-              value={d.bottle}
-              onChange={(e) => setD({ ...d, bottle: e.target.value })}
-              placeholder="100 ml — 550 $"
-              className="mt-1 h-10 w-40 rounded-xl bg-paper px-3 text-[14px] ring-1 ring-ink/10 outline-none! placeholder:text-soft/50 focus:ring-2 focus:ring-gold"
-            />
-          </label>
-          <label className="inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-xl px-1 text-[14px]">
-            <input type="checkbox" checked={d.sold_out} onChange={(e) => setD({ ...d, sold_out: e.target.checked })} className="size-4 accent-[#9a7438]" />
-            Нет в наличии
-          </label>
-        </div>
-        {bad && <p className="mt-2 text-[12px] text-[#a3452e]">Цена — только цифры, например 225000</p>}
+        </select>
       </div>
-      <div className="flex gap-2 sm:flex-col">
-        <button
-          type="button"
-          disabled={!dirty || bad || busy}
-          onClick={save}
-          className="h-10 flex-1 rounded-full bg-ink px-5 text-[11px] font-medium uppercase tracking-[0.2em] text-night transition-opacity disabled:opacity-30"
-        >
-          Сохранить
-        </button>
-        {(extra || row) && (
-          <button type="button" disabled={busy} onClick={remove} className="h-10 flex-1 rounded-full px-5 text-[12px] text-soft ring-1 ring-ink/10 transition-colors hover:text-ink">
-            {extra ? "Удалить" : "Сбросить"}
-          </button>
-        )}
+      <div className="a-panel overflow-x-auto">
+        <table className="w-full min-w-[48rem] text-left text-sm">
+          <thead className="text-xs text-[var(--a-muted)]">
+            <tr className="border-b border-[var(--a-line)]">
+              <th className="px-4 py-3 font-medium">Аромат</th>
+              <th className="px-4 py-3 font-medium">Цена</th>
+              <th className="px-4 py-3 font-medium">Наличие</th>
+              <th className="px-4 py-3 font-medium">
+                <span className="sr-only">Действия</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--a-line)]">
+            {list.map((p) => (
+              <tr key={p.slug} className="hover:bg-[var(--a-raised)]/40">
+                <td className="px-4 py-2.5">
+                  <div className="flex items-center gap-3">
+                    {p.image ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- маленькое превью
+                      <img src={p.image} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg bg-white object-contain p-0.5" />
+                    ) : (
+                      <span className="size-11 shrink-0 rounded-lg bg-[var(--a-raised)]" />
+                    )}
+                    <span className="min-w-0">
+                      <span className="block text-xs text-[var(--a-muted)]">{p.brand}</span>
+                      <span className="block truncate">{p.name}</span>
+                    </span>
+                    {p.origin === "edited" ? <span className="a-chip shrink-0 text-[var(--a-gold)]">изменён</span> : null}
+                    {p.origin === "admin" ? <span className="a-chip shrink-0 text-[var(--a-blue)]">{p.hidden ? "скрыт" : "из админки"}</span> : null}
+                    {p.createdBy ? <StaffBadge name={p.createdBy} action="добавила" /> : null}
+                    {p.by && p.by !== p.createdBy ? <StaffBadge name={p.by} action={p.origin === "edited" ? "изменила" : "правила"} /> : null}
+                  </div>
+                </td>
+                <td className="a-num px-4 py-2.5">
+                  {price(p).map((l) => (
+                    <span key={l} className="block whitespace-nowrap">
+                      {l}
+                    </span>
+                  ))}
+                  {p.bottle ? <span className="block whitespace-nowrap text-xs text-[var(--a-muted)]">полный: {p.bottle}</span> : null}
+                </td>
+                <td className="whitespace-nowrap px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void toggleStock(p)}
+                    title={p.soldOut ? "Отметить: есть в наличии" : "Отметить: нет в наличии"}
+                    className="a-chip hover:opacity-80"
+                    style={{ color: p.soldOut ? "var(--a-grey)" : "var(--a-green)", background: "color-mix(in srgb, currentColor 13%, transparent)" }}
+                  >
+                    {p.soldOut ? "Нет в наличии" : "В наличии"}
+                  </button>
+                </td>
+                <td className="px-4 py-2.5">
+                  <div className="flex justify-end gap-1.5">
+                    <button type="button" className="a-btn a-btn-line" onClick={() => startEdit(p)}>
+                      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+                        <path d="m13.5 6.5 4 4" />
+                      </svg>
+                      Редактировать
+                    </button>
+                    <a className="a-btn a-btn-quiet" href={href(p)} target="_blank" rel="noopener">
+                      Открыть
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {list.length === 0 ? <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">Ничего не нашлось.</p> : null}
       </div>
-      {!dirty && d.variants.length > 0 && (
-        <p className="text-[12px] text-soft sm:col-span-3 sm:-mt-2 sm:pl-[4.5rem]">На сайте: {d.variants.map((v) => `${v.label} — ${sumFmt(Number(v.price))}`).join(" · ")}</p>
-      )}
-    </li>
-  );
-}
-
-function NewAroma({ api, taken, onDone }: { api: Api; taken: Set<string>; onDone: () => void }) {
-  const [f, setF] = useState({ brand: "", name: "", description: "", p5: "", p10: "", bottle: "" });
-  const [file, setFile] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const slug = slugify(`${f.brand} ${f.name}`);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const p5 = Number(f.p5.replace(/\s/g, ""));
-    const p10 = Number(f.p10.replace(/\s/g, ""));
-    if (!f.brand.trim() || !f.name.trim()) return setErr("Нужны бренд и название");
-    if (taken.has(slug)) return setErr("Такой аромат уже есть");
-    if (!file) return setErr("Добавьте фото флакона");
-    if ((f.p5 && !p5) || (f.p10 && !p10)) return setErr("Цена — только цифры, например 225000");
-    setErr("");
-    setBusy(true);
-    try {
-      const image = await api.upload(file, "aromas");
-      const variants = [...(p5 ? [{ label: "5 ml", price: p5 }] : []), ...(p10 ? [{ label: "10 ml", price: p10 }] : [])];
-      await api.saveAroma({
-        slug,
-        extra: true,
-        brand: f.brand.trim(),
-        name: f.name.trim(),
-        description: f.description.trim() || null,
-        image,
-        variants: variants.length ? variants : null,
-        bottle: f.bottle.trim() || null,
-        sold_out: false,
-        published: true,
-      });
-      onDone();
-    } catch {
-      setErr("Не сохранилось — проверьте интернет и попробуйте ещё раз");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const field = "mt-1 block h-11 w-full rounded-xl bg-paper px-3.5 text-[14px] ring-1 ring-ink/10 outline-none! focus:ring-2 focus:ring-gold";
-  return (
-    <form onSubmit={submit} className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-gold/30 sm:grid-cols-2 sm:p-6">
-      <h2 className="font-serif text-[1.3rem] sm:col-span-2">Новый аромат</h2>
-      <label className="block text-[12px] text-soft">
-        Бренд
-        <input value={f.brand} onChange={set("brand")} className={field} placeholder="Creed" />
-      </label>
-      <label className="block text-[12px] text-soft">
-        Название
-        <input value={f.name} onChange={set("name")} className={field} placeholder="Aventus" />
-      </label>
-      <label className="block text-[12px] text-soft sm:col-span-2">
-        Описание
-        <textarea value={f.description} onChange={set("description")} rows={3} maxLength={1000} className={`${field} h-auto resize-none py-2.5`} placeholder="Ноты и характер аромата" />
-      </label>
-      <label className="block text-[12px] text-soft">
-        Распив 5 ml, сум
-        <input value={f.p5} onChange={set("p5")} inputMode="numeric" className={field} placeholder="225000" />
-      </label>
-      <label className="block text-[12px] text-soft">
-        Распив 10 ml, сум
-        <input value={f.p10} onChange={set("p10")} inputMode="numeric" className={field} placeholder="450000" />
-      </label>
-      <label className="block text-[12px] text-soft">
-        Полный флакон (необязательно)
-        <input value={f.bottle} onChange={set("bottle")} className={field} placeholder="100 ml — 550 $" />
-      </label>
-      <label className="block text-[12px] text-soft">
-        Фото флакона
-        <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="mt-1 block w-full text-[13px] text-ink file:mr-3 file:h-11 file:rounded-full file:border-0 file:bg-paper file:px-4 file:text-[13px] file:text-ink file:ring-1 file:ring-ink/10" />
-      </label>
-      <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[12px] text-soft">{slug ? `Адрес на сайте: /aromat/?s=${slug}` : "Без цен — на сайте будет «цена по запросу»."}</p>
-        <button type="submit" disabled={busy} className="h-11 rounded-full bg-ink px-8 text-[11px] font-medium uppercase tracking-[0.22em] text-night disabled:opacity-40">
-          {busy ? "Сохраняем…" : "Добавить на сайт"}
-        </button>
-      </div>
-      {err && (
-        <p role="alert" className="text-[13px] text-[#a3452e] sm:col-span-2">
-          {err}
-        </p>
-      )}
-    </form>
+    </>
   );
 }

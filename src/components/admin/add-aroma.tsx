@@ -1,0 +1,453 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { aromas } from "@/data/aromas";
+import { slugify, sum, type Api, type AromaRowEx } from "./data";
+import { StaffBadge, useMe } from "./staff";
+
+const BRANDS = [...new Set(aromas.map((a) => a.brand))].sort((a, b) => a.localeCompare(b));
+
+/** Сжимаем фото в браузере: длинная сторона до 1400 px, формат WebP */
+async function toWebp(file: File): Promise<File> {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k);
+  c.height = Math.round(bmp.height * k);
+  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("webp"))), "image/webp", 0.86));
+  return new File([blob], "photo.webp", { type: "image/webp" });
+}
+
+/** Что редактируем: аромат сайта (правка поверх него) или аромат, добавленный через админку */
+export type EditTarget = {
+  slug: string;
+  isCatalog: boolean;
+  hasEdit: boolean;
+  aroma: {
+    brand: string;
+    name: string;
+    variants?: { label: string; price: number }[];
+    usd?: { label: string; usd: number }[];
+    bottle?: string;
+    description: string;
+    image: string;
+    soldOut: boolean;
+  };
+  /** как в коде сайта — чтобы в базу шли только настоящие изменения */
+  original?: { brand: string; name: string; description: string };
+  onDone: () => void;
+};
+type Row = { label: string; price: string };
+
+const num = (s: string) => Number(String(s).replace(/[^\d]/g, "")) || 0;
+
+function Step({ n, title, hint, children }: { n: number; title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <section className="a-panel p-5 sm:p-6">
+      <div className="flex gap-4">
+        <span className="a-num grid size-8 shrink-0 place-items-center rounded-full border border-[var(--a-line-strong)] text-sm text-[var(--a-gold)]">{n}</span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-xl">{title}</h2>
+          <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">{hint}</p>
+          <div className="mt-5 space-y-4">{children}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Field({ label, hint, error, children, id }: { label: string; hint?: string; error?: string; children: React.ReactNode; id: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p className="mt-1.5 text-xs text-[var(--a-rose)]" role="alert">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="mt-1.5 text-xs text-[var(--a-muted)]">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRowEx[]; onSaved: () => void; edit?: EditTarget }) {
+  const e0 = edit?.aroma;
+  const me = useMe();
+  const [brand, setBrand] = useState(e0?.brand ?? "");
+  const [name, setName] = useState(e0?.name ?? "");
+  const [mode, setMode] = useState<"sum" | "ask">(e0 && !e0.variants?.length ? "ask" : "sum");
+  const [variants, setVariants] = useState<Row[]>(
+    e0?.variants?.length ? e0.variants.map((v) => ({ label: v.label, price: String(v.price) })) : [{ label: "5 ml", price: "" }, { label: "10 ml", price: "" }],
+  );
+  const [bottle, setBottle] = useState(e0?.bottle ?? "");
+  const [soldOut, setSoldOut] = useState(e0?.soldOut ?? false);
+  const [desc, setDesc] = useState(e0?.description ?? "");
+  const [photo, setPhoto] = useState<{ file?: File; url: string } | null>(e0?.image ? { url: e0.image } : null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [message, setMessage] = useState("");
+
+  const slug = edit ? edit.slug : slugify(`${brand} ${name}`);
+  const taken = !edit && (aromas.some((a) => a.slug === slug) || rows.some((r) => r.slug === slug));
+  const photoLocked = !!edit?.isCatalog; // фото ароматов сайта стоят в 3D-витрине и на полках — меняются в коде
+  const mine = rows.filter((r) => r.extra);
+
+  useEffect(() => () => void (photo?.file && URL.revokeObjectURL(photo.url)), [photo]);
+
+  const priced = variants.filter((v) => v.label.trim() && num(v.price));
+  const shownPrice = useMemo(() => {
+    if (mode === "ask" || !priced.length) return e0?.usd?.length ? `${Math.min(...e0.usd.map((u) => u.usd))} $` : "Цена по запросу";
+    const list = priced.map((v) => num(v.price));
+    return `${list.length > 1 && new Set(list).size > 1 ? "от " : ""}${sum(Math.min(...list))}`;
+  }, [mode, priced, e0]);
+
+  function validate() {
+    const e: Record<string, string> = {};
+    if (!brand.trim()) e.brand = "Укажите бренд, например «Creed».";
+    if (!name.trim()) e.name = "Укажите название аромата.";
+    if (taken) e.name = "Такой аромат уже есть. Добавьте концентрацию или выпуск в название: «Aventus Absolu».";
+    if (mode === "sum" && !priced.length) e.price = "Укажите хотя бы один распив и цену в сумах.";
+    if (mode === "sum" && variants.some((v) => v.label.trim() && v.price.trim() && !num(v.price))) e.price = "Цена — только цифры, например 225 000.";
+    if (!desc.trim()) e.desc = "Напишите 1–2 предложения: ноты и характер.";
+    if (!photo) e.photo = "Добавьте фото флакона.";
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  }
+
+  async function save() {
+    setMessage("");
+    if (!validate()) {
+      setMessage("Исправьте поля, отмеченные выше.");
+      return;
+    }
+    setState("saving");
+    try {
+      const image = photoLocked ? null : photo?.file ? await api.upload(await toWebp(photo.file), "aromas") : (photo?.url ?? null);
+      const o = edit?.original;
+      const differs = (v: string, base?: string) => (o && v.trim() === base ? null : v.trim());
+      const row = {
+        slug,
+        extra: !edit?.isCatalog,
+        brand: differs(brand, o?.brand),
+        name: differs(name, o?.name),
+        description: differs(desc, o?.description),
+        image,
+        variants: mode === "sum" ? priced.map((v) => ({ label: v.label.trim(), price: num(v.price) })) : null,
+        bottle: bottle.trim() || null,
+        sold_out: soldOut,
+        published: true,
+      };
+      await api.saveAroma(row);
+      setState("saved");
+      const title = `${brand.trim()} ${name.trim()}`;
+      setMessage(
+        edit
+          ? `Изменения «${title}» сохранены${me ? ` — ${me}` : ""}${api.demo ? ". Это демо: на сайт не попадут." : " и уже видны на сайте."}`
+          : `Аромат «${title}» добавлен${me ? ` — ${me}` : ""}${api.demo ? ". Это демо: на сайт не попадёт." : " и уже виден на сайте."}`,
+      );
+      if (!edit) {
+        setBrand("");
+        setName("");
+        setVariants([{ label: "5 ml", price: "" }, { label: "10 ml", price: "" }]);
+        setBottle("");
+        setSoldOut(false);
+        setDesc("");
+        setPhoto(null);
+      }
+      onSaved();
+    } catch (e) {
+      setState("error");
+      setMessage(`Не удалось сохранить (${e instanceof Error ? e.message : "ошибка"}). Проверьте интернет и что выполнен файл supabase/mdm.sql, затем попробуйте ещё раз.`);
+    }
+  }
+
+  async function patch(r: AromaRowEx, change: { published: boolean } | "delete") {
+    try {
+      if (change === "delete") {
+        if (!confirm(`Удалить «${r.brand} ${r.name}» с сайта?`)) return;
+        await api.deleteAroma(r.slug);
+      } else await api.saveAroma({ slug: r.slug, ...change });
+      onSaved();
+    } catch {
+      setMessage("Изменение не сохранилось. Проверьте интернет и попробуйте ещё раз.");
+    }
+  }
+
+  async function resetEdit() {
+    if (!edit) return;
+    setState("saving");
+    try {
+      await api.deleteAroma(edit.slug);
+      onSaved();
+      edit.onDone();
+    } catch {
+      setState("error");
+      setMessage("Не удалось вернуть исходный вид. Проверьте интернет и попробуйте ещё раз.");
+    }
+  }
+
+  return (
+    <>
+      <div className="mb-6">
+        {edit ? (
+          <>
+            <button type="button" onClick={edit.onDone} className="a-btn a-btn-quiet -ml-3 mb-2">
+              ← К ароматам
+            </button>
+            <h1 className="font-display text-3xl font-medium sm:text-4xl">Редактировать аромат</h1>
+            <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">
+              {edit.isCatalog
+                ? "Это аромат сайта. Ваши правки сохранятся поверх него и сразу появятся на сайте — на полках, в окне аромата, в поиске и в корзине. Вернуть исходный вид можно кнопкой внизу."
+                : "Аромат, добавленный через админку. Измените что нужно и нажмите «Сохранить изменения» — сайт обновится сразу."}
+            </p>
+          </>
+        ) : (
+          <>
+            <h1 className="font-display text-3xl font-medium sm:text-4xl">Добавить аромат</h1>
+            <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-[var(--a-muted)]">
+              Заполните пять шагов — справа сразу видно, как карточка будет выглядеть на сайте. После «Опубликовать» аромат появляется в поиске, в избранном и на
+              своей странице без пересборки сайта.
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <form
+          className="space-y-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <Step n={1} title="Основное" hint="Бренд и название пишите латиницей, как на флаконе. Если важна концентрация или выпуск, добавьте в название: «Aventus Absolu», «Libre Intense».">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="ap-brand" label="Бренд" hint="Начните вводить — появятся бренды, которые уже есть на сайте." error={errors.brand}>
+                <input id="ap-brand" className="a-input" list="ap-brands" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Creed" aria-invalid={!!errors.brand} />
+                <datalist id="ap-brands">
+                  {BRANDS.map((b) => (
+                    <option key={b} value={b} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field id="ap-name" label="Название" error={errors.name} hint={edit ? "Адрес страницы при правке не меняется." : slug ? `Адрес страницы: /aromat/?s=${slug}` : undefined}>
+                <input id="ap-name" className="a-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Aventus" aria-invalid={!!errors.name} />
+              </Field>
+            </div>
+          </Step>
+
+          <Step
+            n={2}
+            title="Цена и наличие"
+            hint="Распив — в сумах, только цифры (пробелы можно). Если у распивов разная цена, на карточке будет «от …». Без цен аромат показывается «по запросу» — заказ через Telegram."
+          >
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Как продаётся">
+              <button type="button" aria-pressed={mode === "sum"} onClick={() => setMode("sum")} className="a-tab rounded-full border border-[var(--a-line)] px-3.5 py-1.5 text-sm text-[var(--a-muted)]">
+                Распив, в сумах
+              </button>
+              <button type="button" aria-pressed={mode === "ask"} onClick={() => setMode("ask")} className="a-tab rounded-full border border-[var(--a-line)] px-3.5 py-1.5 text-sm text-[var(--a-muted)]">
+                Цена по запросу
+              </button>
+            </div>
+            {mode === "sum" ? (
+              <div>
+                <p className="mb-2 text-xs text-[var(--a-muted)]">Например: «5 ml» 225 000, «10 ml» 450 000. Пустую строку можно убрать крестиком.</p>
+                <div className="space-y-2">
+                  {variants.map((r, i) => (
+                    <div key={i} className="flex gap-2">
+                      <input
+                        className="a-input"
+                        placeholder="5 ml"
+                        value={r.label}
+                        aria-label="Объём"
+                        onChange={(e) => setVariants(variants.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
+                      />
+                      <input
+                        className="a-input a-num max-w-44"
+                        inputMode="numeric"
+                        placeholder="Цена, сум"
+                        value={r.price}
+                        aria-label="Цена, сум"
+                        onChange={(e) => setVariants(variants.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))}
+                      />
+                      <button type="button" className="a-btn a-btn-quiet shrink-0" onClick={() => setVariants(variants.filter((_, j) => j !== i))} aria-label="Убрать распив">
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" className="a-btn a-btn-line" onClick={() => setVariants([...variants, { label: "", price: "" }])}>
+                    + Добавить распив
+                  </button>
+                </div>
+                {errors.price ? (
+                  <p className="mt-2 text-xs text-[var(--a-rose)]" role="alert">
+                    {errors.price}
+                  </p>
+                ) : null}
+              </div>
+            ) : e0?.usd?.length ? (
+              <p className="text-sm text-[var(--a-muted)]">Цены флакона в долларах ({e0.usd.map((u) => `${u.label} — ${u.usd} $`).join(", ")}) меняются в коде сайта.</p>
+            ) : null}
+            <Field id="ap-bottle" label="Полный флакон под заказ (необязательно)" hint="Покажется строкой под ценой: «100 ml — 550 $».">
+              <input id="ap-bottle" className="a-input" value={bottle} onChange={(e) => setBottle(e.target.value)} placeholder="100 ml — 550 $" />
+            </Field>
+            <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm">
+              <input type="checkbox" checked={soldOut} onChange={(e) => setSoldOut(e.target.checked)} className="size-4 accent-[var(--a-gold)]" />
+              Нет в наличии — на сайте будет пометка, в корзину не положить
+            </label>
+          </Step>
+
+          <Step n={3} title="Описание" hint="1–2 предложения: главные ноты и характер шлейфа. Без эмодзи и номеров Telegram — кнопки заказа уже есть на странице.">
+            <Field id="ap-desc" label="Описание" error={errors.desc}>
+              <textarea
+                id="ap-desc"
+                className="a-input min-h-28 resize-y"
+                maxLength={1000}
+                value={desc}
+                onChange={(e) => setDesc(e.target.value)}
+                placeholder="Ананас, берёза и амбра — свежий дымный шипр с фруктовой нотой."
+                aria-invalid={!!errors.desc}
+              />
+            </Field>
+          </Step>
+
+          <Step
+            n={4}
+            title="Фото"
+            hint={
+              photoLocked
+                ? "Фото ароматов сайта стоят в 3D-витрине и на полках — их меняют в коде сайта. Здесь можно поменять всё остальное."
+                : "Одно фото флакона: вертикальное или квадрат, от 1000 px, светлый фон, без надписей и цен поверх. Фото сжимается автоматически."
+            }
+          >
+            {photoLocked ? null : (
+              <label
+                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm ${errors.photo ? "border-[var(--a-rose)]" : "border-[var(--a-line-strong)]"} hover:border-[var(--a-gold)]`}
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f && f.type.startsWith("image/")) setPhoto({ file: f, url: URL.createObjectURL(f) });
+                    e.target.value = "";
+                  }}
+                />
+                <span className="font-medium">{photo ? "Заменить фото" : "Выбрать фото"}</span>
+                <span className="text-xs text-[var(--a-muted)]">JPG, PNG или WebP</span>
+              </label>
+            )}
+            {errors.photo ? (
+              <p className="text-xs text-[var(--a-rose)]" role="alert">
+                {errors.photo}
+              </p>
+            ) : null}
+            {photo ? (
+              <div className="relative aspect-[4/5] w-32 overflow-hidden rounded-xl bg-[var(--a-raised)]">
+                {/* eslint-disable-next-line @next/next/no-img-element -- локальное превью */}
+                <img src={photo.url} alt="" className="size-full object-contain" />
+                <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--a-gold)] px-2 py-0.5 text-[0.65rem] font-bold text-[var(--a-on-gold)]">Главное</span>
+                {photoLocked ? null : (
+                  <button type="button" className="absolute bottom-1 right-1 rounded-full bg-black/60 px-2 text-xs text-white" onClick={() => setPhoto(null)} aria-label="Убрать фото">
+                    ✕
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </Step>
+
+          <Step
+            n={5}
+            title={edit ? "Проверка и сохранение" : "Проверка и публикация"}
+            hint={edit ? "Проверьте превью справа и сохраните — изменения сразу появятся на сайте." : "Проверьте превью справа: бренд, название, цену и фото. После публикации аромат можно скрыть или удалить в списке ниже."}
+          >
+            {message ? (
+              <p className={`rounded-xl px-4 py-3 text-sm ${state === "saved" ? "bg-[rgba(143,193,154,0.12)] text-[var(--a-green)]" : "bg-[rgba(210,122,143,0.1)] text-[var(--a-rose)]"}`} role="status">
+                {message}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="a-btn a-btn-gold" disabled={state === "saving"}>
+                {state === "saving" ? (edit ? "Сохраняем…" : "Публикуем…") : edit ? "Сохранить изменения" : "Опубликовать аромат"}
+              </button>
+              {edit ? (
+                <button type="button" className="a-btn a-btn-line" onClick={edit.onDone}>
+                  {state === "saved" ? "Готово" : "Отмена"}
+                </button>
+              ) : null}
+              {edit?.isCatalog && edit.hasEdit ? (
+                <button type="button" className="a-btn a-btn-quiet hover:!text-[var(--a-rose)]" onClick={resetEdit} disabled={state === "saving"}>
+                  Вернуть как в коде сайта
+                </button>
+              ) : null}
+            </div>
+          </Step>
+        </form>
+
+        {/* превью карточки — как на сайте */}
+        <aside className="xl:sticky xl:top-6">
+          <p className="mb-2 text-sm text-[var(--a-muted)]">Так карточка будет выглядеть на сайте</p>
+          <div className="rounded-2xl bg-[#f7f4ef] p-4 text-[#1f1914]">
+            <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-xl bg-white">
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element -- превью
+                <img src={photo.url} alt="" className="size-full object-contain p-3" />
+              ) : (
+                <span className="text-sm text-[#6e6357]">Фото флакона</span>
+              )}
+              {soldOut ? <span className="absolute left-2.5 top-2.5 rounded-full bg-[#f7f4ef] px-2 py-0.5 text-xs font-semibold text-[#6e6357]">Нет в наличии</span> : null}
+            </div>
+            <p className="mt-3 text-[0.7rem] font-medium uppercase tracking-[0.2em] text-[#8a672f]">{brand || "Бренд"}</p>
+            <p className="mt-1 font-serif text-[1.15rem] leading-snug">{name || "Название аромата"}</p>
+            <p className="mt-2 text-sm tabular-nums">{shownPrice}</p>
+            {bottle.trim() ? <p className="mt-1 text-xs text-[#6e6357]">Флакон: {bottle.trim()}</p> : null}
+            {desc.trim() ? <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-[#6e6357]">{desc.trim()}</p> : null}
+          </div>
+        </aside>
+      </div>
+
+      {edit ? null : (
+        <section className="mt-10">
+          <h2 className="font-display mb-3 text-xl">Добавленные через админку</h2>
+          {mine.length ? (
+            <ul className="a-panel divide-y divide-[var(--a-line)]">
+              {mine.map((r) => (
+                <li key={r.slug} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
+                  {r.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- превью
+                    <img src={r.image} alt="" className="size-11 rounded-lg bg-white object-contain" />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs text-[var(--a-muted)]">{r.brand}</span>
+                    <span className="block truncate">{r.name}</span>
+                  </span>
+                  <StaffBadge name={r.created_by} action="добавила" />
+                  {r.updated_by && r.updated_by !== r.created_by ? <StaffBadge name={r.updated_by} action="правила" /> : null}
+                  <span className={r.published ? "a-chip text-[var(--a-green)]" : "a-chip text-[var(--a-muted)]"}>{r.published ? "На сайте" : "Скрыт"}</span>
+                  <a className="a-btn a-btn-quiet" href={`/aromat/?s=${r.slug}`} target="_blank" rel="noopener">
+                    Открыть
+                  </a>
+                  <button type="button" className="a-btn a-btn-line" onClick={() => void patch(r, { published: !r.published })}>
+                    {r.published ? "Скрыть" : "Показать"}
+                  </button>
+                  <button type="button" className="a-btn a-btn-quiet hover:!text-[var(--a-rose)]" onClick={() => void patch(r, "delete")}>
+                    Удалить
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="a-panel px-5 py-6 text-sm text-[var(--a-muted)]">{api.demo ? "В демо список пуст. Здесь будут ароматы, которые вы опубликуете." : "Пока ничего не добавлено."}</p>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
