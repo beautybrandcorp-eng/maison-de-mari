@@ -384,15 +384,6 @@ export const DETAILS: Record<string, Details> = {
     base: ["vanilla", "benzoin", "ambergris", "leather", "cedar"],
     wear: W.cold,
   },
-  "guerlain-nerolia-vetiver-set": {
-    kind: "scent",
-    family: F.woodyAromatic,
-    perfumer: "Delphine Jelk",
-    top: ["bergamot", "figLeaf", "petitgrain", "basil"],
-    heart: ["fig", "neroli", "rose"],
-    base: ["cedar", "vetiver", "tonka"],
-    wear: W.day,
-  },
   "mfk-724": {
     kind: "scent",
     family: F.floralAldehyde,

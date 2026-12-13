@@ -6,6 +6,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { cart, cartPanel, sum, useCart } from "@/lib/cart";
 import { track, useAllAromas } from "@/lib/live";
 import { FavHeart } from "./fav-heart";
+import { AromaReviews } from "./aroma-reviews";
+import { useReviews } from "@/lib/reviews";
 
 /**
  * Страница нового аромата из админки (/aromat/?s=slug): сайт статический, своей страницы у такого аромата нет —
@@ -115,7 +117,19 @@ export function ExtraAroma() {
           </a>
         )}
         {a.bottle && <p className="mt-5 font-serif text-[15px] italic text-soft">Полный флакон — <span className="not-italic text-ink/85">{a.bottle}</span></p>}
+
+        <section aria-labelledby="extra-reviews" className="mt-12 border-t border-ink/10 pt-6 text-[15px] leading-relaxed text-ink/80">
+          <h2 id="extra-reviews" className="mb-5 font-serif text-[19px] text-ink">
+            Отзывы
+          </h2>
+          <ExtraReviews slug={a.slug} title={`${a.brand} ${a.name}`} />
+        </section>
       </motion.div>
     </div>
   );
+}
+
+function ExtraReviews({ slug, title }: { slug: string; title: string }) {
+  const r = useReviews(slug);
+  return <AromaReviews slug={slug} title={title} list={r.list} failed={r.failed} />;
 }

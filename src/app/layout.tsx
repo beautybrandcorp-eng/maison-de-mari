@@ -8,6 +8,7 @@ import { Snow } from "@/components/ui/snow";
 import { HeadingSmear } from "@/components/ui/heading-smear";
 import { SiteFooter } from "@/components/ui/site-footer";
 import { CartDrawer } from "@/components/ui/cart-drawer";
+import { OrderReceiptHost } from "@/components/ui/order-receipt";
 
 const jost = Jost({ subsets: ["latin", "cyrillic"], variable: "--font-jost", display: "swap" });
 // заголовки — классический Times (как PS Times на immersive-g.com): системный Times New Roman, а где его нет (Android) — Tinos
@@ -61,6 +62,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Snow />
         {/* корзина — панель справа, открывается из меню и из окна аромата */}
         <CartDrawer />
+        {/* после заказа — принтер печатает чек с QR для обмена и возврата */}
+        <OrderReceiptHost />
         <HeadingSmear />
       </body>
     </html>

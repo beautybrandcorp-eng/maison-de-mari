@@ -20,6 +20,8 @@ import { DETAILS, NOTE, type Note } from "@/data/notes";
 import { MOODS, MOOD_OF, MOOD_TITLE } from "@/data/moods";
 import { cart, cartPanel, sum, useCart } from "@/lib/cart";
 import { FavHeart } from "./fav-heart";
+import { AromaReviews } from "./aroma-reviews";
+import { useReviews } from "@/lib/reviews";
 import { track, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
@@ -384,6 +386,7 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
   const inCart = !!variant && items.some((i) => i.slug === a.slug && i.label === variant.label);
   const closeRef = useRef<HTMLButtonElement>(null);
   const aura = useAura(a.slug);
+  const reviews = useReviews(a.slug);
   const drag = useRef<{ x: number; v: number; samples: { x: number; t: number }[] } | null>(null);
 
   useEffect(() => {
@@ -456,6 +459,7 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
           ["Когда носить", <p key="w">{d.wear.ru}</p>],
         ] as [string, React.ReactNode][])
       : []),
+    ["Отзывы", <AromaReviews key="r" slug={a.slug} title={`${a.brand} ${a.name}`} list={reviews.list} failed={reviews.failed} />],
     ["Как заказать", <p key="o">Распив оформляется через корзину; полный флакон — через Telegram. Доставка по Ташкенту.</p>],
   ];
 
@@ -645,7 +649,10 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
               return (
                 <div key={title} className="border-t border-ink/10 last:border-b">
                   <button type="button" aria-expanded={isOpen} onClick={() => setSection(isOpen ? null : title)} className="flex min-h-14 w-full items-center justify-between py-3 text-left font-serif text-[19px]">
-                    {title}
+                    <span>
+                      {title}
+                      {title === "Отзывы" && reviews.list?.length ? <span className="ml-2 text-[15px] tabular-nums text-soft">{reviews.list.length}</span> : null}
+                    </span>
                     <span aria-hidden className="relative size-3.5">
                       <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-ink/60" />
                       <span className={`absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-ink/60 transition-transform duration-500 ${isOpen ? "scale-y-0" : ""}`} />

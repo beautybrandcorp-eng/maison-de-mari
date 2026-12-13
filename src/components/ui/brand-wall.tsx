@@ -23,7 +23,6 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
  */
 type Logo = { file: string; ar: number; kind: "word" | "mark"; /** поправка размера для тонких и мелких логотипов */ s?: number };
 const LOGO: Record<string, Logo> = {
-  "Agent Provocateur": { file: "agent-provocateur", ar: 2.82, s: 1.3, kind: "word" },
   Amouage: { file: "amouage", ar: 1.53, s: 1.45, kind: "word" },
   "Attar Collection": { file: "attar-collection", ar: 0.99, s: 1.3, kind: "word" },
   Bvlgari: { file: "bvlgari", ar: 10.16, kind: "word" },

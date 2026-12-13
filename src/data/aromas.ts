@@ -289,18 +289,6 @@ const list: Aroma[] = [
     },
     post: 488,
   },
-  {
-    slug: "guerlain-nerolia-vetiver-set",
-    brand: "Guerlain",
-    name: "Nerolia Vetiver Set",
-    price: 0,
-    usd: [{ label: "75 + 7,5 + 75 ml", usd: 130 }],
-    description: {
-      ru: "Набор: нероли, ветивер, базилик и инжир — свежий древесно-цветочный аромат.",
-      uz: "To‘plam: neroli, vetiver, rayhon va anjir — tetik yog‘och-gulli atir.",
-    },
-    post: 519,
-  },
   // ——— Medik8 из того же канала — в основном магазине, раздел «Уход за лицом» ———
   {
     slug: "mfk-724",
@@ -359,18 +347,6 @@ const list: Aroma[] = [
     post: 0,
   },
   // ——— новинки канала, ноябрь 2026 (посты 645–804) ———
-  {
-    slug: "asdaaf-ameerat-al-arab",
-    brand: "Asdaaf",
-    name: "Ameerat Al Arab",
-    price: 120_000,
-    variants: [{ label: "10 ml", price: 120_000 }, { label: "Флакон 100 ml", price: 550_000 }],
-    description: {
-      ru: "Восточный женственный аромат: сочная фруктовая сладость, нежные цветы и роскошный шлейф.",
-      uz: "Sharqona ayollar ifori: shirali mevali shirinlik, mayin gullar va hashamatli iz.",
-    },
-    post: 645,
-  },
   {
     slug: "lattafa-eclaire",
     brand: "Lattafa",
@@ -471,18 +447,6 @@ const list: Aroma[] = [
       uz: "Upali oq gullar va mushk — tozalik va qimmatbaho parvarish kremi hidi. «Ikkinchi teri» ifori.",
     },
     post: 721,
-  },
-  {
-    slug: "agent-provocateur-edp",
-    brand: "Agent Provocateur",
-    name: "Eau de Parfum",
-    price: 95_000,
-    variants: ml(95_000, 190_000),
-    description: {
-      ru: "Чувственный и загадочный: цветочные аккорды на тёплом древесно-мускусном шлейфе.",
-      uz: "Shahvoniy va sirli: iliq yog‘och-mushk izidagi gulli akkordlar.",
-    },
-    post: 734,
   },
   {
     slug: "dior-miss-dior-holiday-set",
@@ -631,4 +595,4 @@ export const minSum = (a: Aroma) => (a.usd ? 0 : a.variants ? Math.min(...a.vari
 export const minUsd = (a: Aroma) => (a.usd ? Math.min(...a.usd.map((u) => u.usd)) : 0);
 
 /** новинки — есть только снимок спереди (поворот показывает его же) */
-export const FRONT_ONLY = new Set<string>(["agent-provocateur-edp", "asdaaf-ameerat-al-arab", "attar-collection-second-skin", "carolina-herrera-cedar-chic", "chanel-chance-eau-tendre-edp", "chanel-coco-mademoiselle", "chopard-rose-seljuke", "clive-christian-matsukita", "creed-iris-debonair", "creed-original-santal", "dior-miss-dior-holiday-set", "dolce-gabbana-devotion-intense", "dries-van-noten-raving-rose", "dries-van-noten-rosa-carnivora", "guerlain-linstant-pour-homme", "hermes-un-jardin-sur-la-lagune", "hermes-un-jardin-sur-le-toit", "lattafa-eclaire", "lattafa-yara", "prada-paradoxe-set", "vilhelm-chimilka"]);
+export const FRONT_ONLY = new Set<string>(["attar-collection-second-skin", "carolina-herrera-cedar-chic", "chanel-chance-eau-tendre-edp", "chanel-coco-mademoiselle", "chopard-rose-seljuke", "clive-christian-matsukita", "creed-iris-debonair", "creed-original-santal", "dior-miss-dior-holiday-set", "dolce-gabbana-devotion-intense", "dries-van-noten-raving-rose", "dries-van-noten-rosa-carnivora", "guerlain-linstant-pour-homme", "hermes-un-jardin-sur-la-lagune", "hermes-un-jardin-sur-le-toit", "lattafa-eclaire", "lattafa-yara", "prada-paradoxe-set", "vilhelm-chimilka"]);

@@ -1,7 +1,8 @@
 "use client";
 
-import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ReceiptPaper } from "@/components/ui/receipt-view";
+import { decodeReceipt, receiptUrl, type ReceiptData } from "@/lib/receipt";
 import { sum, type Order, type OrderPatch } from "./data";
 import { StaffBadge } from "./staff";
 
@@ -15,15 +16,24 @@ const AFTER = {
 
 type Filter = "all" | "exchange" | "refund" | "none";
 
-/** Из поиска или QR: номер чека MDM-251211-4821 (в QR лежит он сам); иначе — поиск по тексту */
-function parseQuery(q: string) {
-  const code = q.toUpperCase().match(/MDM-\d{6}-\d{3,5}/)?.[0];
-  return { code, text: code ? "" : q.trim().toLowerCase().replace(/\s+/g, "") };
+/** Чек из заказа в базе — тот же, что получил покупатель (номер, распивы, QR) */
+function toReceipt(o: Order): ReceiptData | null {
+  if (!o.code) return null;
+  return { c: o.code, d: o.created_at, a: o.address ?? "", i: o.items.map((i) => [i.slug, i.label, i.qty, i.price, i.name]), t: o.total };
+}
+
+/** Из поиска: ссылка из QR (…/chek/#…) — раскодировать; номер MDM-251211-4821 — найти; иначе искать по телефону и имени */
+function parseQuery(q: string): { receipt: ReceiptData | null; code?: string; text: string } {
+  const s = q.trim();
+  const hash = s.includes("#") ? s.slice(s.indexOf("#")) : "";
+  const receipt = hash ? decodeReceipt(hash) : null;
+  const code = receipt?.c.toUpperCase() ?? s.toUpperCase().match(/MDM-\d{6}-\d{3,5}/)?.[0];
+  return { receipt, code, text: code || hash ? "" : s.toLowerCase().replace(/\s+/g, "") };
 }
 
 /**
- * Раздел «Чеки» — как в админке BeautyBrand: все заказы с номером, поиск по номеру и телефону,
- * сканер QR камерой (QR на распечатанном чеке — это его номер), бумажный чек, обмен и возврат с подписью сотрудницы.
+ * Раздел «Чеки» — как в админке BeautyBrand: все чеки заказов с сайта, поиск по номеру/телефону/ссылке из QR,
+ * сканер QR камерой (в QR чека покупателя — ссылка /chek/#…), бумажный чек, обмен и возврат с подписью сотрудницы.
  */
 export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: (id: number, patch: OrderPatch) => void; demo: boolean }) {
   const [q, setQ] = useState("");
@@ -32,7 +42,7 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
   const [scan, setScan] = useState(false);
 
   const withCode = useMemo(() => orders.filter((o) => o.code), [orders]);
-  const { code, text } = parseQuery(q);
+  const { receipt: scanned, code, text } = parseQuery(q);
   const codeOrder = code ? withCode.find((o) => o.code?.toUpperCase() === code) : undefined;
 
   const list = useMemo(
@@ -47,6 +57,7 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
   );
 
   const current = codeOrder ?? (sel != null ? withCode.find((o) => o.id === sel) : undefined) ?? (text && list.length === 1 ? list[0] : undefined);
+  const paper = current ? toReceipt(current) : scanned;
 
   const stats = {
     count: withCode.length,
@@ -85,7 +96,7 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
         <input
           className="a-input sm:max-w-md"
           type="search"
-          placeholder="Номер чека, телефон или имя"
+          placeholder="Номер чека, телефон или ссылка из QR"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -163,11 +174,11 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
         </div>
 
         <aside className="xl:sticky xl:top-6">
-          {current ? (
-            <ReceiptCard key={current.id} order={current} onPatch={onPatch} demo={demo} />
+          {paper ? (
+            <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} demo={demo} />
           ) : (
             <p className="a-panel px-5 py-8 text-center text-sm text-[var(--a-muted)]">
-              {code ? `Чека ${code} нет в базе за последние 90 дней.` : "Выберите чек в списке, найдите по номеру или отсканируйте QR с распечатанного чека."}
+              {code ? `Чека ${code} нет в базе за последние 90 дней.` : "Выберите чек в списке, найдите по номеру или отсканируйте QR с чека покупателя."}
             </p>
           )}
         </aside>
@@ -187,92 +198,70 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
   );
 }
 
-/** Бумажный чек бутика: номер, дата, адрес доставки, распивы, итог, QR с номером — для печати и обмена */
-export function ReceiptPaper({ o, className = "" }: { o: Order; className?: string }) {
-  return (
-    <div className={`relative mx-auto w-full max-w-[22rem] bg-[#fdfdfa] px-6 pb-8 pt-6 font-mono text-[0.8rem] leading-relaxed text-[#262624] shadow-[0_24px_40px_-24px_rgba(40,35,25,0.45)] ${className}`}>
-      <p className="text-center text-base font-bold uppercase tracking-[0.08em]">Maison De Mari</p>
-      <p className="text-center text-[0.7rem]">Парфюмерный бутик · Ташкент · t.me/Maisondemari</p>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
-      <p>Заказ #{o.code}</p>
-      <p>{when(o.created_at)}</p>
-      <p>Доставка: {o.address || "—"}</p>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
-      <ul className="space-y-1">
-        {o.items.map((x, k) => (
-          <li key={k} className="flex justify-between gap-3">
-            <span className="min-w-0">
-              {x.qty} x {x.name} ({x.label})
-            </span>
-            <span className="shrink-0 tabular-nums">{sum(x.qty * x.price)}</span>
-          </li>
-        ))}
-      </ul>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
-      <p className="flex justify-between text-[0.95rem] font-bold">
-        <span>ИТОГО</span>
-        <span className="tabular-nums">{sum(o.total)}</span>
-      </p>
-      <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
-      <div className="flex flex-col items-center gap-2">
-        <QRCodeSVG value={o.code ?? String(o.id)} level="M" marginSize={0} bgColor="transparent" fgColor="#262624" size={112} />
-        <p className="text-center text-[0.68rem]">Сохраните чек: по нему обмен и возврат</p>
-        <p className="tracking-[0.25em]">{o.code}</p>
-      </div>
-    </div>
-  );
-}
-
 /** Чек + обмен/возврат */
-function ReceiptCard({ order, onPatch, demo }: { order: Order; onPatch: (id: number, patch: OrderPatch) => void; demo: boolean }) {
-  const [note, setNote] = useState(order.after_sale_note ?? "");
-  const mark = (after_sale: "exchange" | "refund" | null) =>
+function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: OrderPatch) => void; demo: boolean }) {
+  const [note, setNote] = useState(order?.after_sale_note ?? "");
+  const url = receiptUrl(paper);
+  const mark = (after_sale: "exchange" | "refund" | null) => {
+    if (!order) return;
     onPatch(order.id, after_sale ? { after_sale, after_sale_note: note.trim() || null, after_sale_at: new Date().toISOString() } : { after_sale: null, after_sale_note: null, after_sale_at: null });
+  };
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-[#e9e4dc] p-4">
-        <ReceiptPaper o={order} className="a-print !max-w-none text-[0.76rem]" />
+        <ReceiptPaper r={paper} className="a-print !max-w-none text-[0.76rem]" />
       </div>
       <div className="a-panel space-y-3 p-4 text-sm">
-        <p className="flex flex-wrap items-center justify-between gap-2">
-          <span>
-            {order.name} ·{" "}
-            <a className="a-num underline underline-offset-4" href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}>
-              {order.phone}
-            </a>
-          </span>
-          {order.after_sale ? (
-            <span className="a-chip" style={{ color: AFTER[order.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
-              {AFTER[order.after_sale].label} · {when(order.after_sale_at ?? order.created_at)}
-            </span>
-          ) : null}
-        </p>
-        {order.after_sale_by ? (
-          <p>
-            <StaffBadge name={order.after_sale_by} action="оформила" />
-          </p>
-        ) : null}
-        <label className="block">
-          <span className="mb-1.5 block text-xs text-[var(--a-muted)]">Комментарий: что меняем или возвращаем, причина, сумма</span>
-          <textarea className="a-input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Например: поменяли распив 5 ml на 10 ml" />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="a-btn a-btn-gold" onClick={() => mark("exchange")}>
-            Оформить обмен
+        {order ? (
+          <>
+            <p className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {order.name} ·{" "}
+                <a className="a-num underline underline-offset-4" href={`tel:${order.phone.replace(/[^\d+]/g, "")}`}>
+                  {order.phone}
+                </a>
+              </span>
+              {order.after_sale ? (
+                <span className="a-chip" style={{ color: AFTER[order.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
+                  {AFTER[order.after_sale].label} · {when(order.after_sale_at ?? order.created_at)}
+                </span>
+              ) : null}
+            </p>
+            {order.after_sale_by ? (
+              <p>
+                <StaffBadge name={order.after_sale_by} action="оформила" />
+              </p>
+            ) : null}
+            <label className="block">
+              <span className="mb-1.5 block text-xs text-[var(--a-muted)]">Комментарий: что меняем или возвращаем, причина, сумма</span>
+              <textarea className="a-input min-h-20" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Например: поменяли распив 5 ml на 10 ml" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="a-btn a-btn-gold" onClick={() => mark("exchange")}>
+                Оформить обмен
+              </button>
+              <button type="button" className="a-btn a-btn-line" onClick={() => mark("refund")}>
+                Оформить возврат
+              </button>
+              {order.after_sale ? (
+                <button type="button" className="a-btn a-btn-quiet" onClick={() => mark(null)}>
+                  Снять отметку
+                </button>
+              ) : null}
+            </div>
+            {demo ? <p className="text-xs text-[var(--a-muted)]">Демо: отметки видны, но не сохраняются.</p> : null}
+          </>
+        ) : (
+          <p className="text-[var(--a-muted)]">Этого чека нет в базе: заказ мог быть оформлен до подключения базы. Данные выше — из самого QR-кода.</p>
+        )}
+        <div className="-ml-3 flex flex-wrap gap-1">
+          <a className="a-btn a-btn-quiet" href={url} target="_blank" rel="noopener">
+            Открыть чек как у покупателя ↗
+          </a>
+          <button type="button" className="a-btn a-btn-quiet" onClick={() => window.print()}>
+            Распечатать
           </button>
-          <button type="button" className="a-btn a-btn-line" onClick={() => mark("refund")}>
-            Оформить возврат
-          </button>
-          {order.after_sale ? (
-            <button type="button" className="a-btn a-btn-quiet" onClick={() => mark(null)}>
-              Снять отметку
-            </button>
-          ) : null}
         </div>
-        {demo ? <p className="text-xs text-[var(--a-muted)]">Демо: отметки видны, но не сохраняются.</p> : null}
-        <button type="button" className="a-btn a-btn-quiet -ml-3" onClick={() => window.print()}>
-          Распечатать чек
-        </button>
       </div>
     </div>
   );
@@ -295,7 +284,7 @@ function Scanner({ onClose, onResult }: { onClose: () => void; onResult: (v: str
     const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
     if (!BD) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- браузер без сканера: сразу подсказка
-      setErr("Этот браузер не умеет читать QR камерой. Откройте админку в Chrome на телефоне или введите номер чека в поиск.");
+      setErr("Этот браузер не умеет читать QR камерой. Откройте админку в Chrome на телефоне или отсканируйте QR обычной камерой и вставьте ссылку в поиск.");
       return;
     }
     const detector = new BD({ formats: ["qr_code"] });
@@ -318,7 +307,7 @@ function Scanner({ onClose, onResult }: { onClose: () => void; onResult: (v: str
         };
         tick();
       })
-      .catch(() => setErr("Нет доступа к камере. Разрешите камеру в настройках браузера или введите номер чека в поиск."));
+      .catch(() => setErr("Нет доступа к камере. Разрешите камеру в настройках браузера или вставьте ссылку из QR в поиск."));
     return () => {
       stop = true;
       cancelAnimationFrame(raf);

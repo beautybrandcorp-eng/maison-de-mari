@@ -38,7 +38,6 @@ export const HOVER = new Set<string>([
   "creed-wild-vetiver",
   "essential-parfums-bois-imperial",
   "gritti-tutu",
-  "guerlain-nerolia-vetiver-set",
   "hormone-paris-this-is-not-caffeine",
   "louis-vuitton-lv-lovers",
   "louis-vuitton-moon-tale",
