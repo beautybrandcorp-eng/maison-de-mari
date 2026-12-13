@@ -325,7 +325,7 @@ export function ReceiptPrinter({
             minHeight: stageHeight,
             "--u": `min((100vw - 32px) / 440, (${stageHeight} - 24px) / 930)`,
             background:
-              "radial-gradient(80% 70% at 50% 35%, #e9e6df 0%, #dcd8cf 55%, #cdc8bd 100%)",
+              "radial-gradient(80% 70% at 50% 35%, #f3ece3 0%, #e6dacb 55%, #d9cab8 100%)",
           } as CSSProperties
         }
       >
@@ -348,7 +348,7 @@ export function ReceiptPrinter({
           }}
           aria-label={soundOff ? L.soundOn : L.soundOff}
           aria-pressed={soundOff}
-          className="absolute right-4 bottom-4 z-40 grid size-10 cursor-pointer place-items-center rounded-full bg-white/70 text-[#2b2a27] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_-8px_rgb(0_0_0/0.3)] ring-1 ring-black/5 backdrop-blur transition-[transform,background-color] duration-200 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a463]"
+          className="absolute right-4 bottom-4 z-40 grid size-10 cursor-pointer place-items-center rounded-full bg-white/70 text-[#2b2a27] shadow-[0_1px_2px_rgb(0_0_0/0.08),0_6px_16px_-8px_rgb(0_0_0/0.3)] ring-1 ring-black/5 backdrop-blur transition-[transform,background-color] duration-200 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9895a]"
         >
           {soundOff ? (
             <VolumeX className="size-[18px]" strokeWidth={2} />
@@ -378,7 +378,7 @@ export function ReceiptPrinter({
                 onPointerUp={onUp}
                 onPointerCancel={onUp}
                 onKeyDown={onKey}
-                className="pointer-events-auto absolute bottom-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#c9a463]/60 active:cursor-grabbing"
+                className="pointer-events-auto absolute bottom-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#b9895a]/60 active:cursor-grabbing"
                 style={{
                   left: u(40),
                   width: u(PAPER_W),
@@ -431,76 +431,76 @@ export function ReceiptPrinter({
             </motion.div>
           )}
 
-          {/* ---- the printer: matte espresso body, champagne-gold details, one round print key ---- */}
+          {/* ---- the printer (PRINTER-DESIGN.md): ivory body in a rose-gold rim, espresso control panel, one red key ---- */}
           <div
             className="absolute"
             style={{ left: u(20), top: u(640), width: u(400), height: u(240) }}
           >
-            {/* soft contact shadow and a long cast shadow on the table */}
+            {/* the object on the table: long soft shadow and a tight contact shadow */}
             <div
               aria-hidden
               className="absolute"
-              style={{
-                inset: `${u(30)} ${u(18)} ${u(-18)} ${u(18)}`,
-                borderRadius: u(60),
-                background: "rgb(30 22 16 / 0.45)",
-                filter: `blur(${u(22)})`,
-                transform: `translateY(${u(16)})`,
-              }}
+              style={{ inset: `${u(30)} ${u(16)} ${u(-20)} ${u(16)}`, borderRadius: u(60), background: "rgb(70 45 25 / 0.42)", filter: `blur(${u(22)})`, transform: `translateY(${u(16)})` }}
             />
             <div
               aria-hidden
               className="absolute"
-              style={{ inset: `${u(6)} ${u(14)} ${u(-3)}`, borderRadius: u(56), background: "rgb(20 14 10 / 0.5)", filter: `blur(${u(4)})` }}
+              style={{ inset: `${u(8)} ${u(12)} ${u(-3)}`, borderRadius: u(54), background: "rgb(60 38 20 / 0.45)", filter: `blur(${u(4)})` }}
             />
 
-            {/* body: one soft-cornered block, lit from above */}
-            <div
-              className="absolute inset-0 overflow-hidden"
-              style={{
-                borderRadius: u(56),
-                background: "linear-gradient(180deg, #3a322c 0%, #2a2420 18%, #211c19 55%, #191512 100%)",
-                boxShadow: [
-                  `inset 0 ${u(1.5)} 0 rgb(255 240 220 / 0.22)`,
-                  `inset 0 ${u(-3)} ${u(6)} rgb(0 0 0 / 0.45)`,
-                  `inset 0 0 0 ${u(1)} rgb(255 230 200 / 0.06)`,
-                ].join(", "),
-              }}
-            >
-              <div className="absolute inset-0 opacity-[0.12] mix-blend-overlay" style={{ backgroundImage: GRAIN }} />
-              {/* broad top highlight */}
-              <div
-                aria-hidden
-                className="absolute"
-                style={{ left: "10%", right: "10%", top: u(-70), height: u(150), background: "radial-gradient(closest-side, rgb(255 236 210 / 0.14), transparent)" }}
-              />
-              {/* the seam between the top cover and the front */}
-              <div
-                aria-hidden
-                className="absolute"
-                style={{
-                  left: u(28),
-                  right: u(28),
-                  top: u(96),
-                  height: u(1),
-                  background: "linear-gradient(90deg, transparent, rgb(0 0 0 / 0.55) 10%, rgb(0 0 0 / 0.55) 90%, transparent)",
-                  boxShadow: `0 ${u(1)} 0 rgb(255 236 210 / 0.08)`,
-                }}
-              />
-            </div>
-
-            {/* paper slot: a clean dark cut across the top cover */}
+            {/* rose-gold rim */}
+            <div className="absolute inset-0" style={{ borderRadius: u(52), background: GOLD, boxShadow: `inset 0 ${u(1)} 0 rgb(255 255 255 / 0.6)` }} />
+            {/* ivory body */}
             <div
               className="absolute overflow-hidden"
               style={{
-                left: u(PAPER_X - 20 - 14),
-                width: u(PAPER_W + 28),
-                top: u(SLOT_Y - 640 - 7),
-                height: u(14),
-                borderRadius: u(7),
-                background: "linear-gradient(180deg, #050403 0%, #0d0b0a 60%, #1a1614 100%)",
-                boxShadow: `inset 0 ${u(3)} ${u(4)} rgb(0 0 0 / 0.95), 0 ${u(1)} 0 rgb(255 236 210 / 0.12)`,
+                inset: u(2.5),
+                borderRadius: u(50),
+                background: "linear-gradient(180deg, #fbf7f1 0%, #f4ede3 30%, #efe6da 60%, #e6dacb 100%)",
+                boxShadow: `inset 0 ${u(2)} ${u(1)} rgb(255 255 255 / 0.9), inset 0 ${u(-4)} ${u(6)} rgb(150 120 90 / 0.25)`,
               }}
+            >
+              <div className="absolute inset-0 opacity-[0.18] mix-blend-multiply" style={{ backgroundImage: GRAIN }} />
+              <div aria-hidden className="absolute" style={{ left: "8%", right: "8%", top: u(-60), height: u(140), background: "radial-gradient(closest-side, rgb(255 255 255 / 0.7), transparent)" }} />
+            </div>
+
+            {/* cover: a separate moulding over the paper bay, closed by a gold seam */}
+            <div
+              aria-hidden
+              className="absolute"
+              style={{
+                left: u(10),
+                right: u(10),
+                top: u(8),
+                height: u(84),
+                borderRadius: `${u(42)} ${u(42)} ${u(8)} ${u(8)}`,
+                background: "linear-gradient(180deg, #fdfaf5 0%, #f5eee4 60%, #eee5d8 100%)",
+                boxShadow: `inset 0 ${u(1.5)} 0 rgb(255 255 255), 0 ${u(2)} ${u(4)} rgb(120 90 60 / 0.18)`,
+              }}
+            />
+            <div
+              aria-hidden
+              className="absolute"
+              style={{ left: u(12), right: u(12), top: u(93), height: u(2), borderRadius: u(2), background: GOLD, boxShadow: `0 ${u(1)} ${u(2)} rgb(120 80 40 / 0.35)` }}
+            />
+
+            {/* paper slot with a warm glow underneath */}
+            <div
+              className="absolute overflow-hidden"
+              style={{
+                left: u(PAPER_X - 20 - 20),
+                width: u(PAPER_W + 40),
+                top: u(SLOT_Y - 640 - 8),
+                height: u(16),
+                borderRadius: u(8),
+                background: "linear-gradient(180deg, #0c0907 0%, #1b1411 60%, #2a201b 100%)",
+                boxShadow: `inset 0 ${u(3)} ${u(4)} rgb(0 0 0 / 0.95), 0 0 0 ${u(1.2)} rgb(185 137 90 / 0.8), 0 ${u(1.5)} 0 ${u(1.2)} rgb(255 255 255 / 0.85)`,
+              }}
+            />
+            <div
+              aria-hidden
+              className="absolute"
+              style={{ left: u(PAPER_X - 20 - 6), width: u(PAPER_W + 12), top: u(SLOT_Y - 640 + 10), height: u(3), borderRadius: u(3), background: "#ffd9a0", filter: `blur(${u(2.5)})`, opacity: 0.85 }}
             />
             {/* paper lip waiting in the slot */}
             {!strip.length && (
@@ -517,110 +517,211 @@ export function ReceiptPrinter({
               />
             )}
 
-            {/* status light: a thin line under the caption — soft green when ready, amber pulse while printing */}
-            <motion.span
-              aria-hidden
-              className="absolute block rounded-full"
-              style={{ left: u(42), top: u(200), width: u(34), height: u(3) }}
-              animate={
-                phase === "printing"
-                  ? { backgroundColor: ["#ffbf5c", "#6b4a16", "#ffbf5c"], boxShadow: [`0 0 ${u(8)} #ffbf5c`, "0 0 0px #ffbf5c", `0 0 ${u(8)} #ffbf5c`] }
-                  : { backgroundColor: "#7fd89c", boxShadow: `0 0 ${u(7)} rgb(127 216 156 / 0.8)` }
-              }
-              transition={phase === "printing" ? { duration: 0.6, repeat: Infinity } : { duration: 0.4 }}
-            />
+            {/* gold screws on the cover */}
+            {[30, 370].map((x) => (
+              <span
+                key={x}
+                aria-hidden
+                className="absolute rounded-full"
+                style={{
+                  left: u(x - 6),
+                  top: u(70),
+                  width: u(12),
+                  height: u(12),
+                  background: "radial-gradient(circle at 35% 30%, #fff3dc, #d9b083 50%, #8c6239)",
+                  boxShadow: `inset 0 0 0 ${u(0.6)} rgb(90 60 30 / 0.35), 0 ${u(1)} ${u(1)} rgb(90 60 30 / 0.3)`,
+                }}
+              >
+                <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-[35deg] bg-[#7a5530]" style={{ width: u(7), height: u(1.2) }} />
+              </span>
+            ))}
 
-            {/* maker's mark in champagne gold */}
+            {/* left column: speaker grille with the monogram, the brand in script, the spec between hairlines */}
+            <div
+              aria-hidden
+              className="absolute"
+              style={{
+                left: u(30),
+                top: u(110),
+                width: u(150),
+                height: u(54),
+                borderRadius: u(27),
+                backgroundImage: "radial-gradient(circle, rgb(110 80 55 / 0.6) 0 30%, rgb(255 255 255 / 0.7) 38%, transparent 46%)",
+                backgroundSize: `${u(8)} ${u(8)}`,
+                backgroundPosition: "center",
+                WebkitMask: "radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%)",
+                mask: "radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%)",
+              }}
+            />
+            {/* the monogram sits on a clear patch of the grille */}
             <span
               aria-hidden
-              className="font-script absolute select-none whitespace-nowrap"
-              style={{
-                left: u(40),
-                top: u(128),
-                fontSize: u(30),
-                lineHeight: 1.1,
-                backgroundImage: "linear-gradient(180deg, #f1dcae 0%, #c9a463 55%, #9a7438 100%)",
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                color: "transparent",
-                filter: `drop-shadow(0 ${u(1)} ${u(1)} rgb(0 0 0 / 0.5))`,
-              }}
+              className="absolute"
+              style={{ left: u(80), top: u(114), width: u(50), height: u(46), borderRadius: "50%", background: "radial-gradient(closest-side, #f1e9de 72%, rgb(241 233 222 / 0))" }}
+            />
+            <span
+              aria-hidden
+              className="font-script absolute select-none text-center"
+              style={{ left: u(30), width: u(150), top: u(118), fontSize: u(30), lineHeight: 1.2, ...ENGRAVED_GOLD }}
+            >
+              M
+            </span>
+            <span
+              aria-hidden
+              className="font-script absolute select-none whitespace-nowrap text-center"
+              style={{ left: u(14), width: u(182), top: u(170), fontSize: u(24), lineHeight: 1.2, ...ENGRAVED_GOLD }}
             >
               {mark}
             </span>
             <span
               aria-hidden
-              className="absolute select-none whitespace-nowrap font-medium uppercase"
-              style={{ left: u(42), top: u(176), fontSize: u(7), letterSpacing: "0.32em", color: "rgb(214 196 166 / 0.55)" }}
+              className="absolute flex select-none items-center justify-center font-medium uppercase"
+              style={{ left: u(30), width: u(150), top: u(206), gap: u(7), fontSize: u(6.5), letterSpacing: "0.26em", color: "#6f5f52", textShadow: `0 ${u(0.8)} 0 rgb(255 255 255 / 0.9)` }}
             >
-              Thermal receipt · 80 mm
+              <span className="block flex-1" style={{ height: u(0.8), background: "rgb(111 95 82 / 0.4)" }} />
+              Thermal · 80 mm
+              <span className="block flex-1" style={{ height: u(0.8), background: "rgb(111 95 82 / 0.4)" }} />
             </span>
 
-            {/* print key: brushed champagne-gold ring, matte espresso cap */}
-            <button
-              type="button"
-              onClick={print}
-              aria-label={L.printAria}
-              className="absolute grid cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a463]"
+            {/* right column: espresso control panel in a rose-gold rim */}
+            <div className="absolute" style={{ left: u(196), top: u(108), width: u(184), height: u(116), borderRadius: u(27.5), background: GOLD, boxShadow: `0 ${u(2)} ${u(5)} rgb(90 60 30 / 0.3)` }} />
+            <div
+              className="absolute"
               style={{
-                left: u(274),
-                top: u(116),
-                width: u(92),
-                height: u(92),
-                background: "conic-gradient(from 200deg, #f4e2bb, #b88d4c, #f0d9a8, #9a7438, #e8cd96, #b08445, #f4e2bb)",
-                boxShadow: `inset 0 0 0 ${u(1)} rgb(255 255 255 / 0.45), 0 ${u(4)} ${u(10)} rgb(0 0 0 / 0.55)`,
+                left: u(197.5),
+                top: u(109.5),
+                width: u(181),
+                height: u(113),
+                borderRadius: u(26),
+                background: "linear-gradient(160deg, #3a2e28 0%, #2a211c 40%, #1c1512 75%, #16110e 100%)",
+                boxShadow: `inset 0 ${u(1.5)} 0 rgb(255 236 210 / 0.12), inset 0 ${u(-3)} ${u(6)} rgb(0 0 0 / 0.55)`,
               }}
             >
-              <span
+              {/* LEDs with their labels */}
+              <div className="absolute flex flex-col" style={{ left: u(16), top: u(20), gap: u(13) }}>
+                <span className="flex items-center" style={{ gap: u(8) }}>
+                  <span className="block rounded-full" style={{ width: u(7), height: u(7), background: "#6ff08a", boxShadow: `0 0 ${u(7)} rgb(111 240 138 / 0.9), inset 0 ${u(-1)} ${u(1)} rgb(0 70 20 / 0.5)` }} />
+                  <span className="font-semibold uppercase" style={{ fontSize: u(7), letterSpacing: "0.2em", color: "#e9dccb" }}>Power</span>
+                </span>
+                <span className="flex items-center" style={{ gap: u(8) }}>
+                  <motion.span
+                    className="block rounded-full"
+                    style={{ width: u(7), height: u(7) }}
+                    animate={
+                      phase === "printing"
+                        ? { backgroundColor: ["#ffb347", "#5c3c10", "#ffb347"], boxShadow: [`0 0 ${u(7)} #ffb347`, "0 0 0px #ffb347", `0 0 ${u(7)} #ffb347`] }
+                        : { backgroundColor: "#ffb347", boxShadow: `0 0 ${u(5)} rgb(255 179 71 / 0.7)` }
+                    }
+                    transition={phase === "printing" ? { duration: 0.5, repeat: Infinity } : { duration: 0.3 }}
+                  />
+                  <span className="font-semibold uppercase" style={{ fontSize: u(7), letterSpacing: "0.2em", color: "#e9dccb" }}>Paper</span>
+                </span>
+              </div>
+              <span aria-hidden className="absolute block" style={{ left: u(16), top: u(66), width: u(62), height: u(0.8), background: "rgb(233 220 203 / 0.25)" }} />
+              {/* FEED: a small pill that also prints */}
+              <button
+                type="button"
+                onClick={print}
+                tabIndex={-1}
                 aria-hidden
-                className="absolute rounded-full"
-                style={{ inset: u(5), background: "#0d0b0a", boxShadow: `inset 0 ${u(2)} ${u(4)} rgb(0 0 0 / 0.9)` }}
-              />
-              <span
-                className="relative grid place-items-center rounded-full font-semibold uppercase transition-[transform,box-shadow] duration-100"
+                className="absolute grid cursor-pointer place-items-center rounded-full font-semibold uppercase transition-transform active:scale-95"
                 style={{
-                  width: u(72),
-                  height: u(72),
-                  fontSize: u(9),
-                  letterSpacing: "0.22em",
-                  color: "#e9cf98",
-                  background: "radial-gradient(circle at 40% 30%, #3b332e 0%, #26201c 55%, #171310 100%)",
-                  boxShadow: pressed
-                    ? `inset 0 ${u(3)} ${u(6)} rgb(0 0 0 / 0.8)`
-                    : `inset 0 ${u(1.5)} 0 rgb(255 236 210 / 0.18), inset 0 ${u(-3)} ${u(5)} rgb(0 0 0 / 0.55), 0 ${u(3)} ${u(5)} rgb(0 0 0 / 0.5)`,
-                  transform: pressed ? `translateY(${u(1.5)}) scale(0.96)` : "none",
+                  left: u(14),
+                  top: u(76),
+                  width: u(62),
+                  height: u(22),
+                  fontSize: u(7),
+                  letterSpacing: "0.2em",
+                  color: "#e9dccb",
+                  background: "linear-gradient(180deg, #4a3c35, #2a211c)",
+                  boxShadow: `inset 0 ${u(1)} 0 rgb(255 236 210 / 0.18), 0 ${u(1.5)} ${u(3)} rgb(0 0 0 / 0.6)`,
                 }}
               >
-                {L.print}
-              </span>
-            </button>
+                Feed
+              </button>
+
+              {/* PRINT: knurled rose-gold bezel, glossy red cap */}
+              <button
+                type="button"
+                onClick={print}
+                aria-label={L.printAria}
+                className="absolute grid cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d9b083]"
+                style={{
+                  left: u(87),
+                  top: u(12.5),
+                  width: u(88),
+                  height: u(88),
+                  background: `repeating-conic-gradient(from 0deg, rgb(255 244 225 / 0.55) 0deg 2deg, rgb(110 70 35 / 0.35) 2deg 4deg), conic-gradient(from 210deg, #f6e1c4, #b9895a, #f2d6ae, #8c6239, #e8c393, #b08048, #f6e1c4)`,
+                  boxShadow: `inset 0 0 0 ${u(1)} rgb(255 255 255 / 0.5), 0 ${u(3)} ${u(8)} rgb(0 0 0 / 0.6)`,
+                }}
+              >
+                <span aria-hidden className="absolute rounded-full" style={{ inset: u(6), background: GOLD, boxShadow: `inset 0 ${u(1)} ${u(2)} rgb(0 0 0 / 0.4)` }} />
+                <span aria-hidden className="absolute rounded-full" style={{ inset: u(8.5), background: "#120c09", boxShadow: `inset 0 ${u(2)} ${u(3)} rgb(0 0 0 / 0.9)` }} />
+                <span
+                  className="relative grid place-items-center rounded-full font-bold uppercase text-white transition-[transform,box-shadow,filter] duration-100"
+                  style={{
+                    width: u(66),
+                    height: u(66),
+                    fontSize: u(11),
+                    letterSpacing: "0.06em",
+                    background: "radial-gradient(circle at 40% 28%, #ff9a8c 0%, #ff5a48 16%, #ef3a2c 40%, #c71f14 70%, #7e0c07 100%)",
+                    boxShadow: pressed
+                      ? `inset 0 ${u(3)} ${u(6)} rgb(80 0 0 / 0.6)`
+                      : `inset 0 ${u(-4)} ${u(6)} rgb(80 0 0 / 0.5), inset 0 ${u(2)} ${u(2)} rgb(255 210 200 / 0.7), 0 ${u(4)} ${u(6)} rgb(0 0 0 / 0.55)`,
+                    transform: pressed ? `translateY(${u(2)}) scale(0.96)` : "none",
+                    filter: pressed ? "brightness(0.92)" : "none",
+                    textShadow: `0 ${u(1)} ${u(1)} rgb(100 0 0 / 0.6)`,
+                  }}
+                >
+                  <span aria-hidden className="pointer-events-none absolute rounded-full" style={{ left: u(13), top: u(7), width: u(30), height: u(14), background: "radial-gradient(closest-side, rgb(255 255 255 / 0.8), transparent)" }} />
+                  <span className="relative">{L.print}</span>
+                </span>
+              </button>
+            </div>
           </div>
 
-          {/* tear edge over the slot: a thin serrated champagne-gold blade */}
+          {/* tear bar: a brass rod with ball ends across the slot (the paper runs in front of it) */}
           <div
-            className="absolute z-20"
+            aria-hidden
+            className="absolute z-[5]"
             style={{
-              left: u(PAPER_X - 16),
-              width: u(PAPER_W + 32),
-              top: u(SLOT_Y - 11),
-              height: u(6),
-              background: "linear-gradient(180deg, #fbefd2 0%, #e2c58c 35%, #b48a4a 70%, #8a6532 100%)",
-              WebkitMask: ZIGZAG_TOP_SMALL,
-              mask: ZIGZAG_TOP_SMALL,
-              filter: `drop-shadow(0 ${u(1)} ${u(1)} rgb(0 0 0 / 0.45))`,
+              left: u(PAPER_X - 34),
+              width: u(PAPER_W + 68),
+              top: u(SLOT_Y - 15),
+              height: u(5),
+              borderRadius: u(3),
+              background: "linear-gradient(180deg, #fff1d8 0%, #e2bd8b 40%, #a9784a 80%, #7d5530 100%)",
+              boxShadow: `0 ${u(1.5)} ${u(2)} rgb(60 35 15 / 0.45)`,
             }}
           />
+          {[PAPER_X - 40, PAPER_X + PAPER_W + 30].map((x) => (
+            <span
+              key={x}
+              aria-hidden
+              className="absolute z-[5] rounded-full"
+              style={{
+                left: u(x),
+                top: u(SLOT_Y - 18.5),
+                width: u(10),
+                height: u(12),
+                background: "radial-gradient(circle at 38% 30%, #fff4e0, #d9b083 50%, #7d5530)",
+                boxShadow: `0 ${u(1.5)} ${u(2)} rgb(60 35 15 / 0.45)`,
+              }}
+            />
+          ))}
 
-          {/* hint */}
+          {/* hint between hairlines */}
           <motion.p
             key={hint}
             aria-live="polite"
             initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
             animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            className="absolute inset-x-0 text-center text-[#6f6a60]"
-            style={{ top: u(898), fontSize: u(13) }}
+            className="absolute inset-x-0 flex items-center justify-center text-center text-[#7d6e61]"
+            style={{ top: u(898), fontSize: u(11.5), letterSpacing: "0.08em", gap: u(10), whiteSpace: "nowrap" }}
           >
+            <span aria-hidden className="block shrink-0" style={{ width: u(24), height: u(0.8), background: "rgb(125 110 97 / 0.45)" }} />
             {hint}
+            <span aria-hidden className="block shrink-0" style={{ width: u(24), height: u(0.8), background: "rgb(125 110 97 / 0.45)" }} />
           </motion.p>
         </div>
       </div>
@@ -634,8 +735,6 @@ export function ReceiptPrinter({
 
 const ZIGZAG_TOP =
   "conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--u) * 12) 100%";
-const ZIGZAG_TOP_SMALL =
-  "conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--u) * 6) 100%";
 const ZIGZAG_BOTTOM =
   "conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--u) * 12) 100%";
 
@@ -815,9 +914,15 @@ function Paper({
         >
           {code}
         </div>
+        {/* монограмма между волосяными линиями (PRINTER-DESIGN.md) */}
+        <div className="flex items-center justify-center" style={{ gap: u(10), marginTop: u(12) }}>
+          <span className="block flex-1 bg-[#262624]/40" style={{ height: u(0.8) }} />
+          <span className="font-script" style={{ fontSize: u(18), lineHeight: 1 }}>M</span>
+          <span className="block flex-1 bg-[#262624]/40" style={{ height: u(0.8) }} />
+        </div>
         <div
-          className="text-center font-bold tracking-[0.2em]"
-          style={{ fontSize: u(12), marginTop: u(14) }}
+          className="text-center font-semibold tracking-[0.24em]"
+          style={{ fontSize: u(12), marginTop: u(8) }}
         >
           {L.thanks}
         </div>
@@ -836,6 +941,17 @@ function Paper({
     </div>
   );
 }
+
+/** розовое золото (PRINTER-DESIGN.md): всегда градиент, свет сверху */
+const GOLD = "linear-gradient(180deg, #f6e1c4 0%, #d9b083 35%, #b9895a 70%, #8c6239 100%)";
+/** рукописная подпись бренда: золото с гравировкой */
+const ENGRAVED_GOLD: CSSProperties = {
+  backgroundImage: "linear-gradient(180deg, #d9b083 0%, #b9895a 50%, #8c6239 100%)",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+  color: "transparent",
+  filter: "drop-shadow(0 1px 0 rgb(255 255 255 / 0.9)) drop-shadow(0 -0.5px 0 rgb(90 60 30 / 0.35))",
+};
 
 const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .4 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
