@@ -62,11 +62,11 @@ export function OrderReceipt({ receipt, onClose }: { receipt: ReceiptData; onClo
         store="Maison De Mari"
         address={t.address}
         items={receiptItems(receipt)}
-        formatMoney={sum}
+        formatMoney={(n) => (n ? sum(n) : "—")}
         taxRate={0}
         orderCode={receipt.c}
         date={receiptDate(receipt.d)}
-        info={[["Доставка", receipt.a || "—"]]}
+        info={[["Доставка", receipt.a || "—"], ...(receipt.u ? ([["Флаконы", `${receipt.u} $`]] as [string, string][]) : []), ...(receipt.q ? ([["Цена", "по запросу"]] as [string, string][]) : [])]}
         qrValue={url}
         mark="Maison De Mari"
         labels={labels}

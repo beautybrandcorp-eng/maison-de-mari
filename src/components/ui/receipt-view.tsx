@@ -4,7 +4,7 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { sum } from "@/lib/cart";
-import { decodeReceipt, encodeReceipt, loadReceipts, receiptDate, receiptItems, receiptUrl, type ReceiptData } from "@/lib/receipt";
+import { decodeReceipt, encodeReceipt, loadReceipts, receiptDate, receiptItems, receiptTotal, receiptUrl, type ReceiptData } from "@/lib/receipt";
 
 const TG_USER = "Maisondemari";
 const msg = (kind: "exchange" | "refund", code: string, list: string) =>
@@ -43,7 +43,7 @@ export function ReceiptView() {
                     <span className="block font-mono text-sm">{x.c}</span>
                     <span className="text-[12px] text-soft">{receiptDate(x.d)}</span>
                   </span>
-                  <span className="font-serif text-[18px] tabular-nums">{sum(x.t)}</span>
+                  <span className="text-right font-serif text-[18px] tabular-nums">{receiptTotal(x)}</span>
                 </a>
               </li>
             ))}
@@ -89,7 +89,7 @@ export function ReceiptView() {
                     <a href={`#${encodeReceipt(x)}`} className="font-mono underline decoration-gold/40 underline-offset-4 hover:decoration-gold">
                       {x.c}
                     </a>{" "}
-                    <span className="text-soft">· {sum(x.t)}</span>
+                    <span className="text-soft">· {receiptTotal(x)}</span>
                   </li>
                 ))}
             </ul>
@@ -118,14 +118,14 @@ export function ReceiptPaper({ r, className = "" }: { r: ReceiptData; className?
             <span className="min-w-0">
               {x.qty} x {x.name} ({x.variant})
             </span>
-            <span className="shrink-0 tabular-nums">{sum(x.qty * x.price)}</span>
+            <span className="shrink-0 tabular-nums">{x.price ? sum(x.qty * x.price) : "—"}</span>
           </li>
         ))}
       </ul>
       <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
       <p className="flex justify-between text-[0.95rem] font-bold">
         <span>ИТОГО</span>
-        <span className="tabular-nums">{sum(r.t)}</span>
+        <span className="text-right tabular-nums">{receiptTotal(r)}</span>
       </p>
       <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
       <div className="flex flex-col items-center gap-2">

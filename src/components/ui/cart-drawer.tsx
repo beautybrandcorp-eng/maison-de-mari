@@ -6,7 +6,7 @@ import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { aromas } from "@/data/aromas";
-import { cart, cartPanel, countOf, sum, totalOf, useCart, useCartOpen, type CartItem } from "@/lib/cart";
+import { cart, cartPanel, countOf, kindOf, lineMoney, totalOf, totalText, usdTotalOf, useCart, useCartOpen, type CartItem } from "@/lib/cart";
 import { orderCode, submitOrder } from "@/lib/live";
 import { receiptPopup, saveReceipt, type ReceiptData } from "@/lib/receipt";
 
@@ -34,17 +34,20 @@ export const plural = (n: number, one: string, few: string, many: string) => {
 type Form = { name: string; phone: string; address: string; note: string };
 const EMPTY_FORM: Form = { name: "", phone: "+998 ", address: "", note: "" };
 
+/** подпись позиции для базы и чека: у флакона — с ценой в долларах */
+const orderLabel = (i: CartItem) => (i.usd ? `${i.label} · ${i.usd} $` : i.ask ? "цена по запросу" : i.label);
+
 function orderText(list: CartItem[], f: Form, code: string) {
   const lines = list.map((i, n) => {
     const a = BY_SLUG.get(i.slug);
-    return `${n + 1}. ${a ? `${a.brand} — ${a.name}` : (i.name ?? i.slug)}, распив ${i.label} × ${i.qty} = ${sum(i.price * i.qty)}`;
+    return `${n + 1}. ${a ? `${a.brand} — ${a.name}` : (i.name ?? i.slug)}, ${kindOf(i).toLowerCase()} × ${i.qty} = ${lineMoney(i)}`;
   });
   return [
     `Заказ с сайта Maison De Mari · ${code}`,
     "",
     ...lines,
     "",
-    `Итого: ${sum(totalOf(list))}`,
+    `Итого: ${totalText(list)}`,
     "",
     `Имя: ${f.name.trim()}`,
     `Телефон: ${f.phone.trim()}`,
@@ -141,7 +144,7 @@ export function CartDrawer() {
                 </h2>
                 {step === "list" && n > 0 && (
                   <span className="text-[11px] font-medium uppercase tracking-[0.22em] text-soft">
-                    {n} {plural(n, "распив", "распива", "распивов")}
+                    {n} {plural(n, "позиция", "позиции", "позиций")}
                   </span>
                 )}
               </div>
@@ -198,7 +201,6 @@ function ListStep({ items, onCheckout }: { items: CartItem[]; onCheckout: () => 
       </div>
     );
 
-  const total = totalOf(items);
   return (
     <>
       <ul className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-7">
@@ -211,7 +213,7 @@ function ListStep({ items, onCheckout }: { items: CartItem[]; onCheckout: () => 
       <div className="border-t border-gold/25 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:px-7">
         <div className="flex items-baseline justify-between gap-4">
           <span className="text-[11px] font-medium uppercase tracking-[0.26em] text-soft">Итого</span>
-          <span className="font-serif text-[1.9rem] leading-none tabular-nums">{sum(total)}</span>
+          <span className="text-right font-serif text-[1.9rem] leading-none tabular-nums">{totalText(items)}</span>
         </div>
         <p className="mt-2 text-[13px] leading-snug text-soft">Доставка по Ташкенту — стоимость и время уточнит менеджер.</p>
         <button
@@ -248,7 +250,7 @@ export function Row({ item: i }: { item: CartItem }) {
           <div className="min-w-0">
             <p className="truncate text-[10px] font-medium uppercase tracking-[0.24em] text-gold">{a?.brand}</p>
             <p className="mt-1 font-serif text-[1.1rem] leading-tight">{a?.name ?? i.name ?? i.slug}</p>
-            <p className="mt-1 text-[13px] text-soft">Распив · {i.label}</p>
+            <p className="mt-1 text-[13px] text-soft">{kindOf(i)}</p>
           </div>
           <button
             type="button"
@@ -271,7 +273,7 @@ export function Row({ item: i }: { item: CartItem }) {
               <Plus className="size-4" strokeWidth={1.4} />
             </button>
           </div>
-          <span className="font-serif text-[1.15rem] tabular-nums">{sum(i.price * i.qty)}</span>
+          <span className="text-right font-serif text-[1.15rem] tabular-nums">{lineMoney(i)}</span>
         </div>
       </div>
     </motion.li>
@@ -323,7 +325,7 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
       comment: f.note.trim(),
       items: items.map((i) => {
         const a = BY_SLUG.get(i.slug);
-        return { slug: i.slug, name: a ? `${a.brand} — ${a.name}` : (i.name ?? i.slug), label: i.label, qty: i.qty, price: i.price };
+        return { slug: i.slug, name: a ? `${a.brand} — ${a.name}` : (i.name ?? i.slug), label: orderLabel(i), qty: i.qty, price: i.price };
       }),
       total: totalOf(items),
     });
@@ -335,8 +337,10 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
       c: code,
       d: new Date().toISOString(),
       a: f.address.trim(),
-      i: items.map((i) => [i.slug, i.label, i.qty, i.price, ...(BY_SLUG.has(i.slug) ? [] : [i.name ?? i.slug])] as ReceiptData["i"][number]),
+      i: items.map((i) => [i.slug, orderLabel(i), i.qty, i.price, ...(BY_SLUG.has(i.slug) ? [] : [i.name ?? i.slug])] as ReceiptData["i"][number]),
       t: totalOf(items),
+      ...(usdTotalOf(items) ? { u: usdTotalOf(items) } : {}),
+      ...(items.some((i) => i.ask) ? { q: 1 as const } : {}),
     };
     saveReceipt(receipt);
     receiptPopup.show(receipt);
@@ -365,7 +369,7 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
       <div className="border-t border-gold/25 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:px-7">
         <div className="flex items-baseline justify-between gap-4">
           <span className="text-[11px] font-medium uppercase tracking-[0.26em] text-soft">К оплате</span>
-          <span className="font-serif text-[1.6rem] leading-none tabular-nums">{sum(totalOf(items))}</span>
+          <span className="text-right font-serif text-[1.6rem] leading-none tabular-nums">{totalText(items)}</span>
         </div>
         <button
           type="submit"

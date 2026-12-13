@@ -208,6 +208,13 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
 
 /* ——————————————————— приложение ——————————————————— */
 
+/** сумма позиции заказа: распив — в сумах; флакон под заказ — в долларах из подписи «флакон 100 ml · 440 $»; иначе «по запросу» */
+function itemMoney(it: { label: string; qty: number; price: number }) {
+  if (it.price) return sum(it.price * it.qty);
+  const usd = it.label.match(/(\d[\d\s]*) \$$/)?.[1];
+  return usd ? `${Number(usd.replace(/\s/g, "")) * it.qty} $` : "по запросу";
+}
+
 export function AdminApp() {
   const [api, setApi] = useState<Api | null>(null);
   const [session, setSession] = useState<Session | null>(null);
@@ -603,7 +610,7 @@ function Orders({ orders, loading, onPatch, onReload }: { orders: Order[]; loadi
                             <span className="text-[var(--a-muted)]">, {it.label}</span>
                             <span className="text-[var(--a-muted)]"> × {it.qty}</span>
                           </span>
-                          <span className="a-num shrink-0">{sum(it.price * it.qty)}</span>
+                          <span className="a-num shrink-0">{itemMoney(it)}</span>
                         </li>
                       ))}
                     </ul>

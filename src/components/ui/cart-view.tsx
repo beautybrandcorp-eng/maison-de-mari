@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
-import { cart, countOf, sum, totalOf, useCart } from "@/lib/cart";
+import { cart, countOf, totalText, useCart } from "@/lib/cart";
 import { DoneStep, FormStep, Row, plural } from "./cart-drawer";
 
 /**
@@ -24,7 +24,7 @@ export function CartView() {
   return (
     <div className="mx-auto max-w-[1180px] px-4 sm:px-8">
       <header className="text-center">
-        <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-soft">{client && n ? `${n} ${plural(n, "распив", "распива", "распивов")}` : "Распив 5 и 10 мл"}</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-soft">{client && n ? `${n} ${plural(n, "позиция", "позиции", "позиций")}` : "Распив 5 и 10 мл"}</p>
         <h1 className="mt-4 font-serif text-[clamp(2.4rem,5vw,3.8rem)] font-light leading-[1.05] text-ink">Корзина</h1>
       </header>
 
@@ -109,7 +109,7 @@ export function CartView() {
               <div className="space-y-2.5 px-5 pb-6 text-[14px] leading-relaxed text-soft sm:px-7">
                 <p>Доставляем по Ташкенту. Стоимость и время менеджер назовёт, когда подтвердит заказ.</p>
                 <p>Заказ придёт нам в Telegram — менеджер подтвердит наличие, доставку и оплату.</p>
-                <p>Полные флаконы — цену уточняйте в Telegram.</p>
+                <p>Полные флаконы под заказ — цена в долларах, срок привоза назовёт менеджер.</p>
               </div>
             </details>
           </div>
@@ -121,16 +121,15 @@ export function CartView() {
 
 function Summary({ onCheckout }: { onCheckout: () => void }) {
   const items = useCart();
-  const total = totalOf(items);
   const n = countOf(items);
   return (
     <div className="px-5 py-6 sm:px-7">
       <dl className="space-y-3 text-[14px]">
         <div className="flex items-baseline justify-between gap-4">
           <dt className="text-soft">
-            {n} {plural(n, "распив", "распива", "распивов")}
+            {n} {plural(n, "позиция", "позиции", "позиций")}
           </dt>
-          <dd className="tabular-nums">{sum(total)}</dd>
+          <dd className="text-right tabular-nums">{totalText(items)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4">
           <dt className="text-soft">Доставка</dt>
@@ -138,7 +137,7 @@ function Summary({ onCheckout }: { onCheckout: () => void }) {
         </div>
         <div className="flex items-baseline justify-between gap-4 border-t border-ink/10 pt-4">
           <dt className="text-[11px] font-medium uppercase tracking-[0.26em] text-ink">Итого</dt>
-          <dd className="font-serif text-[1.9rem] leading-none tabular-nums">{sum(total)}</dd>
+          <dd className="text-right font-serif text-[1.9rem] leading-none tabular-nums">{totalText(items)}</dd>
         </div>
       </dl>
       <button

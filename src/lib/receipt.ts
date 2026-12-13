@@ -16,9 +16,21 @@ export type ReceiptData = {
   a: string;
   /** распивы: [slug, объём, штук, цена за штуку, название (для ароматов, добавленных в админке)] */
   i: [string, string, number, number, string?][];
-  /** итог */
+  /** итог в сумах */
   t: number;
+  /** флаконы под заказ: сумма в долларах */
+  u?: number;
+  /** есть позиции с ценой по запросу */
+  q?: 1;
 };
+
+/** итог чека словами: «720 000 сум + 440 $», «+ по запросу» */
+export function receiptTotal(r: ReceiptData) {
+  const n = (x: number) => x.toLocaleString("ru-RU").replace(/ /g, "\u00a0");
+  const parts = [r.t ? `${n(r.t)} сум` : "", r.u ? `${n(r.u)} $` : ""].filter(Boolean);
+  if (r.q) parts.push(parts.length ? "по запросу" : "цена по запросу");
+  return parts.join(" + ") || "0 сум";
+}
 
 const KEY = "mdm-receipts-v1";
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";

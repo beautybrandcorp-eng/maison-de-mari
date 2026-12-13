@@ -22,6 +22,7 @@ import { cart, cartPanel, sum, useCart } from "@/lib/cart";
 import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
 import { useReviews } from "@/lib/reviews";
+import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { track, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 
@@ -377,7 +378,8 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
   useEffect(() => track("view", base.slug), [base.slug]);
   const spin = useMotionValue(0);
   const d = DETAILS[a.slug];
-  const variants = a.usd ? [] : (a.variants ?? [{ label: "10 ml", price: a.price }]);
+  // распив, полный флакон или «по запросу» — всё кладётся в корзину
+  const variants = buyOptions(a);
   const [v, setV] = useState(0);
   const [qty, setQty] = useState(1);
   const [section, setSection] = useState<string | null>("Ноты");
@@ -427,7 +429,7 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
     if (!variant) return;
     if (inCart) return cartPanel.open();
     if (a.soldOut) return;
-    cart.add({ slug: a.slug, label: variant.label, price: variant.price }, qty);
+    cart.add(variant.item, qty);
     track("cart", a.slug);
   };
 
@@ -460,7 +462,7 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
         ] as [string, React.ReactNode][])
       : []),
     ["Отзывы", <AromaReviews key="r" slug={a.slug} title={`${a.brand} ${a.name}`} list={reviews.list} failed={reviews.failed} />],
-    ["Как заказать", <p key="o">Распив оформляется через корзину; полный флакон — через Telegram. Доставка по Ташкенту.</p>],
+    ["Как заказать", <p key="o">Распив и полный флакон кладутся в корзину, заказ уходит менеджеру в Telegram. Доставка по Ташкенту.</p>],
   ];
 
   return (
@@ -560,10 +562,10 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
             {a.description.ru}
           </motion.p>
 
-          {variant ? (
+          {variant && (
             <>
               {/* объём — строки, а не кнопки: выбранная подчёркнута золотом, подчёркивание переезжает */}
-              <motion.div variants={pageItem} role="radiogroup" aria-label="Объём распива" className="mt-9 flex flex-wrap gap-x-8 gap-y-3">
+              <motion.div variants={pageItem} role="radiogroup" aria-label="Что заказать" className="mt-9 flex flex-wrap gap-x-8 gap-y-3">
                 {variants.map((x, i) => {
                   const on = i === v;
                   return (
@@ -575,8 +577,8 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
                       onClick={() => setV(i)}
                       className={`relative pb-2 text-left transition-colors duration-300 ${on ? "text-ink" : "text-soft hover:text-ink"}`}
                     >
-                      <span className="block text-[10px] font-medium uppercase tracking-[0.26em]">Распив · {x.label}</span>
-                      <span className="mt-1 block font-serif text-[22px] tabular-nums">{sum(x.price)}</span>
+                      <span className="block text-[10px] font-medium uppercase tracking-[0.26em]">{x.title}</span>
+                      <span className="mt-1 block font-serif text-[22px] tabular-nums">{x.price()}</span>
                       {on && <motion.span layoutId={`vol-line-${a.slug}`} className="absolute inset-x-0 bottom-0 h-px bg-gold" transition={{ type: "spring", bounce: 0.15, duration: 0.5 }} />}
                     </button>
                   );
@@ -615,28 +617,14 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
                   {/* золото заливает кнопку снизу при наведении */}
                   {!inCart && <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />}
                   <span className="relative" aria-live="polite">
-                    {inCart ? "В корзине · открыть" : `В корзину · ${sum(variant.price * qty)}`}
+                    {inCart ? "В корзине · открыть" : `В корзину · ${variant.price(qty)}`}
                   </span>
                 </button>
                 )}
               </motion.div>
             </>
-          ) : (
-            <motion.div variants={pageItem} className="mt-9">
-              <p className="text-[10px] font-medium uppercase tracking-[0.26em] text-soft">{a.ask ? "Распив и флакон" : "Полный флакон"}</p>
-              <p className="mt-1 font-serif text-[28px] tabular-nums">{a.ask ? "Цена по запросу" : a.usd?.map((u) => `${u.label} — ${u.usd} $`).join(" · ")}</p>
-              <a
-                href={TG}
-                target="_blank"
-                rel="noopener"
-                className="group relative mt-6 inline-flex h-[52px] items-center overflow-hidden rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink"
-              >
-                <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
-                <span className="relative">Заказать в Telegram</span>
-              </a>
-            </motion.div>
           )}
-          {a.bottle && (
+          {a.bottle && !bottleIsOption(a) && (
             <motion.p variants={pageItem} className="mt-5 font-serif text-[15px] italic text-soft">
               Полный флакон — <span className="not-italic text-ink/85">{a.bottle}</span>
             </motion.p>

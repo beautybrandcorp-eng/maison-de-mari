@@ -3,7 +3,8 @@
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { cart, cartPanel, sum, useCart } from "@/lib/cart";
+import { cart, cartPanel, useCart } from "@/lib/cart";
+import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { track, useAllAromas } from "@/lib/live";
 import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
@@ -43,7 +44,8 @@ export function ExtraAroma() {
       </div>
     );
 
-  const variants = a.variants ?? [];
+  // распив, флакон под заказ или «по запросу» — всё кладётся в корзину
+  const variants = buyOptions(a, { name: `${a.brand} — ${a.name}`, img: a.photo }, false);
   const variant = variants[v];
   const inCart = !!variant && items.some((i) => i.slug === a.slug && i.label === variant.label);
 
@@ -72,9 +74,9 @@ export function ExtraAroma() {
         <h1 className="mt-3 font-serif text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.02] text-ink">{a.name}</h1>
         {a.description.ru && <p className="mt-5 max-w-[36rem] text-[16px] leading-relaxed text-soft">{a.description.ru}</p>}
 
-        {variants.length ? (
+        {variant && (
           <>
-            <div className="mt-9 flex gap-8" role="radiogroup" aria-label="Объём распива">
+            <div className="mt-9 flex flex-wrap gap-x-8 gap-y-3" role="radiogroup" aria-label="Что заказать">
               {variants.map((x, i) => (
                 <button
                   key={x.label}
@@ -84,8 +86,8 @@ export function ExtraAroma() {
                   onClick={() => setV(i)}
                   className={`relative pb-2 text-left transition-colors ${i === v ? "text-ink" : "text-soft hover:text-ink"}`}
                 >
-                  <span className="block text-[10px] font-medium uppercase tracking-[0.26em]">Распив · {x.label}</span>
-                  <span className="mt-1 block font-serif text-[22px] tabular-nums">{sum(x.price)}</span>
+                  <span className="block text-[10px] font-medium uppercase tracking-[0.26em]">{x.title}</span>
+                  <span className="mt-1 block font-serif text-[22px] tabular-nums">{x.price()}</span>
                   {i === v && <span className="absolute inset-x-0 bottom-0 h-px bg-gold" />}
                 </button>
               ))}
@@ -99,7 +101,7 @@ export function ExtraAroma() {
                 type="button"
                 onClick={() => {
                   if (inCart) return cartPanel.open();
-                  cart.add({ slug: a.slug, label: variant.label, price: variant.price, name: `${a.brand} — ${a.name}`, img: a.photo });
+                  cart.add(variant.item);
                   track("cart", a.slug);
                 }}
                 className={`group relative mt-8 h-[52px] w-full overflow-hidden rounded-full text-[11px] font-medium uppercase tracking-[0.28em] transition-colors duration-500 sm:w-auto sm:px-12 ${
@@ -107,16 +109,12 @@ export function ExtraAroma() {
                 }`}
               >
                 {!inCart && <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />}
-                <span className="relative">{inCart ? "В корзине · открыть" : `В корзину · ${sum(variant.price)}`}</span>
+                <span className="relative">{inCart ? "В корзине · открыть" : `В корзину · ${variant.price()}`}</span>
               </button>
             )}
           </>
-        ) : (
-          <a href={TG} target="_blank" rel="noopener" className="mt-9 inline-flex h-[52px] items-center rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-opacity hover:opacity-90">
-            Узнать цену в Telegram
-          </a>
         )}
-        {a.bottle && <p className="mt-5 font-serif text-[15px] italic text-soft">Полный флакон — <span className="not-italic text-ink/85">{a.bottle}</span></p>}
+        {a.bottle && !bottleIsOption(a) && <p className="mt-5 font-serif text-[15px] italic text-soft">Полный флакон — <span className="not-italic text-ink/85">{a.bottle}</span></p>}
 
         <section aria-labelledby="extra-reviews" className="mt-12 border-t border-ink/10 pt-6 text-[15px] leading-relaxed text-ink/80">
           <h2 id="extra-reviews" className="mb-5 font-serif text-[19px] text-ink">

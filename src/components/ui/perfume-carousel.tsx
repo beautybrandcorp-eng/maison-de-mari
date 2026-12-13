@@ -7,6 +7,7 @@ import { aromas as ALL, minSum, minUsd, type AromaWithImages } from "@/data/arom
 import { track, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
 import { DETAILS, NOTE, type Note } from "@/data/notes";
 import { cart, sum, useCart } from "@/lib/cart";
+import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { GlassRing, type RingSpec } from "./glass-showcase/glass-ring";
 import { RevealText } from "./reveal-text";
 import { quality, useQuality } from "@/lib/quality";
@@ -374,7 +375,7 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
   const a = useLiveAroma(aroma);
   useEffect(() => track("view", aroma.slug), [aroma.slug]);
   const d = DETAILS[a.slug];
-  const variants = a.usd || a.ask ? [] : (a.variants ?? [{ label: "10 ml", price: a.price }]);
+  const variants = buyOptions(a); // распив, флакон под заказ или «по запросу»
   const [v, setV] = useState(0);
   const items = useCart();
   const variant = variants[v];
@@ -397,8 +398,6 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
       ).filter(([, l]) => l.length)
     : [];
   const tgLink = "text-gold underline decoration-gold/40 underline-offset-4 transition-colors hover:decoration-gold";
-  const goldBtn =
-    "inline-flex h-12 items-center rounded-full bg-[linear-gradient(180deg,#c9a463,#9a7438)] px-6 text-xs font-semibold uppercase tracking-[0.2em] text-night shadow-[inset_0_1px_0_rgba(255,255,255,.4)] transition-[filter,transform] hover:brightness-110 active:scale-[.97]";
 
   return (
     <div
@@ -467,7 +466,7 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
                   variants={rise}
                   role="radiogroup"
                   aria-label="Объём"
-                  className="order-3 mt-5 inline-flex self-start rounded-full bg-ink/[0.05] p-1 ring-1 ring-ink/10 lg:order-none lg:mt-7"
+                  className="order-3 mt-5 inline-flex max-w-full flex-wrap self-start rounded-full bg-ink/[0.05] p-1 ring-1 ring-ink/10 lg:order-none lg:mt-7"
                 >
                   {variants.map((x, i) => (
                     <button
@@ -486,15 +485,15 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
                           transition={{ type: "spring", bounce: 0.18, duration: 0.45 }}
                         />
                       )}
-                      <span className="relative">{x.label}</span>
+                      <span className="relative whitespace-nowrap">{x.short}</span>
                     </button>
                   ))}
                 </motion.div>
               )}
               <motion.div variants={rise} className="order-4 mt-5 flex flex-wrap items-end justify-between gap-4 lg:order-none lg:mt-6">
                 <div>
-                  <span className="block text-[10px] font-medium uppercase tracking-[0.26em] text-soft">Распив · {variant.label}</span>
-                  <span className="mt-1 block font-serif text-[2rem] leading-none tabular-nums">{sum(variant.price)}</span>
+                  <span className="block text-[10px] font-medium uppercase tracking-[0.26em] text-soft">{variant.title}</span>
+                  <span className="mt-1 block font-serif text-[2rem] leading-none tabular-nums">{variant.price()}</span>
                 </div>
                 {a.soldOut && !inCart ? (
                   <a
@@ -511,7 +510,7 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
                     image={ringSrc(a.slug)}
                     onToggle={() => {
                       if (!inCart) track("cart", a.slug);
-                      cart.toggle({ slug: a.slug, label: variant.label, price: variant.price });
+                      cart.toggle(variant.item);
                     }}
                   />
                 )}
@@ -519,21 +518,7 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
             </>
           )}
 
-          {(a.usd || a.ask) && (
-            <motion.div variants={rise} className="order-4 mt-6 flex flex-wrap items-end justify-between gap-4 lg:order-none">
-              <div>
-                <span className="block text-[10px] font-medium uppercase tracking-[0.26em] text-soft">{a.usd ? "Полный флакон" : "Распив и флакон"}</span>
-                <span className="mt-1 block font-serif text-[1.7rem] leading-tight tabular-nums">
-                  {a.usd ? a.usd.map((u) => `${u.label} — ${u.usd} $`).join(" · ") : "Цена по запросу"}
-                </span>
-              </div>
-              <a href={TG} target="_blank" rel="noopener" className={goldBtn}>
-                {a.usd ? "Заказать в Telegram" : "Узнать в Telegram"}
-              </a>
-            </motion.div>
-          )}
-
-          {a.bottle && (
+          {a.bottle && !bottleIsOption(a) && (
             <motion.p variants={rise} className="order-6 mt-5 flex items-start gap-2.5 rounded-xl bg-ink/[0.04] px-3.5 py-3 text-[13px] leading-snug text-soft lg:order-none">
               <svg aria-hidden viewBox="0 0 24 24" className="mt-px size-4 shrink-0 text-gold" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
                 <path d="M10 2.5h4v3h-4zM9 5.5h6l1 3H8z" />

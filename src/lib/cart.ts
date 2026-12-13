@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 
 /** Корзина распива: позиция = аромат + объём + количество. Хранится в localStorage этого браузера. */
 /** name и img — у новых ароматов из админки (их нет в коде сайта) */
-export type CartItem = { slug: string; label: string; price: number; qty: number; name?: string; img?: string };
+/** usd — полный флакон под заказ: цена за штуку в долларах (price тогда 0); ask — цена по запросу (price 0) */
+export type CartItem = { slug: string; label: string; price: number; qty: number; name?: string; img?: string; usd?: number; ask?: boolean };
 
 const KEY = "mdm-cart";
 const MAX = 9; // больше 9 одинаковых распивов — уже разговор с менеджером
@@ -84,6 +85,22 @@ export const countOf = (list: CartItem[]) => list.reduce((s, i) => s + i.qty, 0)
 export const totalOf = (list: CartItem[]) => list.reduce((s, i) => s + i.price * i.qty, 0);
 
 export const sum = (n: number) => n.toLocaleString("ru-RU").replace(/ /g, " ") + " сум";
+export const usdText = (n: number) => n.toLocaleString("ru-RU").replace(/ /g, " ") + " $";
+
+/** флаконы под заказ в корзине хранятся с подписью «флакон 100 ml», распив — «5 ml» */
+export const isBottle = (i: Pick<CartItem, "label">) => i.label.startsWith("флакон");
+/** что это за позиция: «Распив · 5 ml», «Флакон · 100 ml», «Распив или флакон» */
+export const kindOf = (i: Pick<CartItem, "label" | "ask">) =>
+  i.ask ? "Распив или флакон" : isBottle(i) ? `Флакон${i.label.slice(6) ? ` · ${i.label.slice(7)}` : ""}` : `Распив · ${i.label}`;
+/** сумма строки: в сумах, в долларах или «по запросу» */
+export const lineMoney = (i: CartItem) => (i.ask ? "цена по запросу" : i.usd ? usdText(i.usd * i.qty) : sum(i.price * i.qty));
+export const usdTotalOf = (list: CartItem[]) => list.reduce((s, i) => s + (i.usd ?? 0) * i.qty, 0);
+/** итог корзины: «1 200 000 сум + 440 $», «+ цена по запросу» */
+export function totalText(list: CartItem[]) {
+  const parts = [totalOf(list) ? sum(totalOf(list)) : "", usdTotalOf(list) ? usdText(usdTotalOf(list)) : ""].filter(Boolean);
+  if (list.some((i) => i.ask)) parts.push(parts.length ? "по запросу" : "цена по запросу");
+  return parts.join(" + ") || sum(0);
+}
 
 /* --- панель корзины: открыта или нет (одна на весь сайт) --- */
 let open = false;

@@ -17,9 +17,16 @@ const AFTER = {
 type Filter = "all" | "exchange" | "refund" | "none";
 
 /** Чек из заказа в базе — тот же, что получил покупатель (номер, распивы, QR) */
+/** флаконы в долларах и «по запросу» записаны в подписи позиции: «флакон 100 ml · 440 $» */
+function afterUsd(items: { label: string; qty: number; price: number }[]) {
+  const u = items.reduce((t, i) => t + (i.price ? 0 : Number(i.label.match(/(\d[\d\s]*) \$$/)?.[1]?.replace(/\s/g, "") ?? 0) * i.qty), 0);
+  const q = items.some((i) => !i.price && !/\$$/.test(i.label));
+  return { ...(u ? { u } : {}), ...(q ? { q: 1 as const } : {}) };
+}
+
 function toReceipt(o: Order): ReceiptData | null {
   if (!o.code) return null;
-  return { c: o.code, d: o.created_at, a: o.address ?? "", i: o.items.map((i) => [i.slug, i.label, i.qty, i.price, i.name]), t: o.total };
+  return { c: o.code, d: o.created_at, a: o.address ?? "", i: o.items.map((i) => [i.slug, i.label, i.qty, i.price, i.name]), t: o.total, ...afterUsd(o.items) };
 }
 
 /** Из поиска: ссылка из QR (…/chek/#…) — раскодировать; номер MDM-251211-4821 — найти; иначе искать по телефону и имени */
