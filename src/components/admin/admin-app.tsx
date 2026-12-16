@@ -351,7 +351,14 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
 
   async function patchOrder(id: number, patch: OrderPatch) {
     const now = new Date().toISOString();
-    const signed: Partial<Order> = { ...patch, updated_by: me || null, updated_at: now, ...("after_sale" in patch ? { after_sale_by: patch.after_sale ? me || null : null } : {}) };
+    const signed: Partial<Order> = {
+      ...patch,
+      updated_by: me || null,
+      updated_at: now,
+      ...("after_sale" in patch ? { after_sale_by: patch.after_sale ? me || null : null } : {}),
+      // время и автор заметки: в базе их ставит триггер mdm_orders_stamp, здесь — сразу на экране
+      ...("note" in patch ? { note_at: patch.note ? now : null, note_by: patch.note ? me || null : null } : {}),
+    };
     setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...signed } : o)));
     try {
       await api.updateOrder(id, patch);
@@ -639,6 +646,20 @@ function Orders({ orders, loading, onPatch, onReload }: { orders: Order[]; loadi
                           <dd className="font-mono text-[0.82rem]">{o.code}</dd>
                         </div>
                       ) : null}
+                      {o.note ? (
+                        <div className="flex gap-2">
+                          <dt className="w-24 shrink-0 text-[var(--a-muted)]">Заметка</dt>
+                          <dd>
+                            <span className="whitespace-pre-line">{o.note}</span>
+                            {o.note_at ? (
+                              <span className="mt-0.5 block text-xs text-[var(--a-muted)]">
+                                {when(o.note_at)}
+                                {o.note_by ? ` · ${o.note_by}` : ""}
+                              </span>
+                            ) : null}
+                          </dd>
+                        </div>
+                      ) : null}
                     </dl>
                   </div>
                   <div className="space-y-4">
@@ -675,6 +696,22 @@ function Orders({ orders, loading, onPatch, onReload }: { orders: Order[]; loadi
 function NoteField({ id, value, onSave }: { id: number; value: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
   const [saved, setSaved] = useState(false);
+  // сохранённая заметка показана слева, под чеком; здесь поле открывается снова по кнопке
+  const [editing, setEditing] = useState(!value);
+  if (!editing)
+    return (
+      <button
+        type="button"
+        className="a-btn a-btn-line"
+        onClick={() => {
+          setV(value);
+          setSaved(false);
+          setEditing(true);
+        }}
+      >
+        Изменить заметку
+      </button>
+    );
   return (
     <div>
       <label className="mb-1.5 block text-sm font-medium" htmlFor={`a-note-${id}`}>
@@ -698,6 +735,7 @@ function NoteField({ id, value, onSave }: { id: number; value: string; onSave: (
         onClick={() => {
           onSave(v.trim());
           setSaved(true);
+          setEditing(!v.trim());
         }}
       >
         {saved ? "Сохранено" : "Сохранить заметку"}
