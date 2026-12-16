@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SectionHead } from "@/components/ui/section-head";
+import { Ornament, SectionHead } from "@/components/ui/section-head";
 import { JsonLd } from "@/components/ui/json-ld";
 
 export const metadata: Metadata = {
@@ -11,8 +11,18 @@ export const metadata: Metadata = {
 
 const TG = "https://t.me/Maisondemari";
 
-/** подложка под текстом поверх фонового рельефа */
-const PANEL = "rounded-3xl bg-card/90 shadow-[0_22px_48px_-30px_rgba(70,45,20,0.45)] ring-1 ring-gold/25 backdrop-blur-md";
+/**
+ * Подложка под текстом поверх рельефа — как этикетка флакона: тёплая бумага (от белого к бумажному),
+ * тонкая золотая рамка и внутренняя золотая линия, сверху по центру — фирменный ромб.
+ */
+const PANEL =
+  "relative rounded-[1.75rem] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-card)_95%,transparent),color-mix(in_srgb,var(--color-paper)_95%,transparent))] shadow-[0_28px_60px_-34px_rgba(90,60,25,0.5)] ring-1 ring-gold/35 backdrop-blur-md " +
+  "before:pointer-events-none before:absolute before:inset-[7px] before:rounded-[1.4rem] before:border before:border-gold/20";
+
+/** ромб на верхней рамке плашки */
+function Diamond() {
+  return <span aria-hidden className="absolute -top-[5px] left-1/2 block size-2.5 -translate-x-1/2 rotate-45 border border-gold bg-paper" />;
+}
 
 /**
  * Частые вопросы. Только то, что бутик уже говорит на сайте: распив 5 и 10 мл в сумах, флаконы под заказ в долларах,
@@ -64,23 +74,35 @@ export default function FaqPage() {
         }}
       />
       <SectionHead id="faq-title" as="h1" eyebrow="Покупателям" title="Вопросы и ответы" />
-      {/* светлая подложка: рельеф с цветами не мешает читать */}
-      <div className={`mt-14 divide-y divide-gold/25 px-5 sm:px-8 ${PANEL}`}>
-        {QA.map((x) => (
-          <details key={x.q} className="group">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 py-4 font-serif text-[clamp(1.15rem,2.2vw,1.35rem)] text-ink [&::-webkit-details-marker]:hidden">
-              {x.q}
-              <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full text-gold ring-1 ring-gold/40 transition-transform duration-300 group-open:rotate-45">
-                +
-              </span>
-            </summary>
-            <p className="pb-6 pr-12 text-[15px] leading-relaxed text-ink/80">{x.a}</p>
-          </details>
-        ))}
+      {/* подложка-«этикетка»: рельеф с цветами не мешает читать */}
+      <div className={`mt-14 px-5 py-3 sm:px-10 sm:py-5 ${PANEL}`}>
+        <Diamond />
+        <div className="relative divide-y divide-gold/20">
+          {QA.map((x, i) => (
+            <details key={x.q} className="group">
+              <summary className="grid min-h-16 cursor-pointer list-none grid-cols-[2.25rem_1fr_auto] items-center gap-x-3 py-4 sm:grid-cols-[2.75rem_1fr_auto] [&::-webkit-details-marker]:hidden">
+                <span aria-hidden className="font-serif text-[1.05rem] italic text-gold/80 transition-colors group-open:text-gold">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="font-serif text-[clamp(1.1rem,2.2vw,1.32rem)] leading-snug text-ink transition-colors duration-300 group-hover:text-gold">{x.q}</span>
+                <span
+                  aria-hidden
+                  className="grid size-8 place-items-center rounded-full text-[1.1rem] leading-none text-gold ring-1 ring-gold/45 transition-[transform,background-color,color] duration-300 group-open:rotate-45 group-open:bg-gold group-open:text-paper"
+                >
+                  +
+                </span>
+              </summary>
+              <p className="ml-[3rem] border-l border-gold/40 pb-6 pl-4 pr-2 text-[15px] leading-relaxed text-ink/80 sm:ml-[3.5rem] sm:pr-12">{x.a}</p>
+            </details>
+          ))}
+        </div>
       </div>
-      <div className={`mt-10 px-5 py-8 text-center ${PANEL}`}>
-        <p className="text-[15px] text-soft">Не нашли ответа?</p>
-        <div className="mt-5 flex flex-wrap justify-center gap-3">
+      <div className={`mt-12 px-6 py-10 text-center ${PANEL}`}>
+        <Diamond />
+        <p className="relative font-serif text-[clamp(1.5rem,3vw,1.9rem)] text-ink">Не нашли ответа?</p>
+        <Ornament className="relative mt-4" />
+        <p className="relative mt-4 text-[15px] text-soft">Заказы и вопросы — в Telegram @Maisondemari.</p>
+        <div className="relative mt-7 flex flex-wrap justify-center gap-3">
           <a href={TG} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-full bg-ink px-6 text-[14px] tracking-[0.04em] text-night transition-colors hover:bg-ink/85">
             Написать в Telegram
           </a>
