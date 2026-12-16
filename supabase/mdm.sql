@@ -132,6 +132,14 @@ create policy "mdm_orders: submit" on public.mdm_orders
   for insert to anon, authenticated
   with check (status = 'new' and note is null and updated_by is null and after_sale is null and after_sale_by is null);
 
+-- когда и кто сохранила заметку менеджера (ставит триггер ниже; посетитель их прислать не может)
+alter table public.mdm_orders add column if not exists note_at timestamptz;
+alter table public.mdm_orders add column if not exists note_by text;
+drop policy if exists "mdm_orders: submit" on public.mdm_orders;
+create policy "mdm_orders: submit" on public.mdm_orders
+  for insert to anon, authenticated
+  with check (status = 'new' and note is null and note_at is null and note_by is null and updated_by is null and after_sale is null and after_sale_by is null);
+
 -- кто менял заказ и кто оформил обмен или возврат
 create or replace function public.mdm_orders_stamp() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -140,6 +148,11 @@ begin
   new.updated_at := now();
   if new.after_sale is distinct from old.after_sale then
     new.after_sale_by := case when new.after_sale is null then null else public.my_name() end;
+  end if;
+  -- заметка менеджера: когда и кто сохранила (показывается в заказе под чеком)
+  if new.note is distinct from old.note then
+    new.note_at := case when new.note is null then null else now() end;
+    new.note_by := case when new.note is null then null else public.my_name() end;
   end if;
   return new;
 end $$;

@@ -24,6 +24,9 @@ export type Order = {
   total: number;
   status: OrderStatus;
   note: string | null;
+  /** когда и кто последней сохранила заметку менеджера (ставит база) */
+  note_at?: string | null;
+  note_by?: string | null;
   /** кто из сотрудниц последней меняла заказ */
   updated_by?: string | null;
   updated_at?: string | null;
@@ -222,12 +225,13 @@ export function demoApi(me: string): Api {
   }
   const wait = <T>(v: T) => new Promise<T>((res) => setTimeout(() => res(structuredClone(v)), 120));
   const stamp = () => ({ updated_by: me || null, updated_at: new Date().toISOString() });
+  const noteStamp = (patch: OrderPatch) => ("note" in patch ? { note_at: patch.note ? new Date().toISOString() : null, note_by: patch.note ? me || null : null } : {});
   return {
     demo: true,
     orders: (since) => wait(orders.filter((o) => o.created_at >= since)),
     updateOrder: async (id, patch) => {
       orders = orders.map((o) =>
-        o.id === id ? { ...o, ...patch, ...stamp(), ...("after_sale" in patch ? { after_sale_by: patch.after_sale ? me || null : null } : {}) } : o,
+        o.id === id ? { ...o, ...patch, ...stamp(), ...noteStamp(patch), ...("after_sale" in patch ? { after_sale_by: patch.after_sale ? me || null : null } : {}) } : o,
       );
     },
     reviews: () => wait(reviews),
