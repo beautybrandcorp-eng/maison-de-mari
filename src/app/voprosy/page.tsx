@@ -11,6 +11,9 @@ export const metadata: Metadata = {
 
 const TG = "https://t.me/Maisondemari";
 
+/** подложка под текстом поверх фонового рельефа */
+const PANEL = "rounded-3xl bg-card/90 shadow-[0_22px_48px_-30px_rgba(70,45,20,0.45)] ring-1 ring-gold/25 backdrop-blur-md";
+
 /**
  * Частые вопросы. Только то, что бутик уже говорит на сайте: распив 5 и 10 мл в сумах, флаконы под заказ в долларах,
  * заказ уходит в Telegram @Maisondemari, доставка по Ташкенту, стоимость, сроки, оплату и условия обмена называет менеджер.
@@ -61,7 +64,8 @@ export default function FaqPage() {
         }}
       />
       <SectionHead id="faq-title" as="h1" eyebrow="Покупателям" title="Вопросы и ответы" />
-      <div className="mt-14 divide-y divide-gold/25 border-y border-gold/25">
+      {/* светлая подложка: рельеф с цветами не мешает читать */}
+      <div className={`mt-14 divide-y divide-gold/25 px-5 sm:px-8 ${PANEL}`}>
         {QA.map((x) => (
           <details key={x.q} className="group">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-6 py-4 font-serif text-[clamp(1.15rem,2.2vw,1.35rem)] text-ink [&::-webkit-details-marker]:hidden">
@@ -70,11 +74,11 @@ export default function FaqPage() {
                 +
               </span>
             </summary>
-            <p className="pb-6 pr-12 text-[15px] leading-relaxed text-soft">{x.a}</p>
+            <p className="pb-6 pr-12 text-[15px] leading-relaxed text-ink/80">{x.a}</p>
           </details>
         ))}
       </div>
-      <div className="mt-14 text-center">
+      <div className={`mt-10 px-5 py-8 text-center ${PANEL}`}>
         <p className="text-[15px] text-soft">Не нашли ответа?</p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <a href={TG} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-full bg-ink px-6 text-[14px] tracking-[0.04em] text-night transition-colors hover:bg-ink/85">
