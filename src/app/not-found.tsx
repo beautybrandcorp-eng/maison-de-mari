@@ -15,7 +15,7 @@ export default function NotFound() {
   return (
     <main id="main" tabIndex={-1} className="mx-auto max-w-[640px] px-6 pb-24 pt-32 text-center outline-none sm:pt-40">
       <SectionHead id="nf-title" as="h1" eyebrow="Ошибка 404" title="Такой страницы нет" />
-      <p className="mt-8 text-[16px] leading-relaxed text-soft">
+      <p className="mt-8 rounded-3xl bg-card/90 px-6 py-5 text-[16px] leading-relaxed text-ink/80 ring-1 ring-gold/25 backdrop-blur-md">
         Возможно, ссылка устарела или в адресе опечатка. Аромат можно найти в каталоге или через поиск, а если не получится — напишите нам в Telegram.
       </p>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
