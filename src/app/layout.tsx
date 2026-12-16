@@ -9,6 +9,7 @@ import { HeadingSmear } from "@/components/ui/heading-smear";
 import { SiteFooter } from "@/components/ui/site-footer";
 import { CartDrawer } from "@/components/ui/cart-drawer";
 import { OrderReceiptHost } from "@/components/ui/order-receipt";
+import { JsonLd } from "@/components/ui/json-ld";
 
 const jost = Jost({ subsets: ["latin", "cyrillic"], variable: "--font-jost", display: "swap" });
 // заголовки — классический Times (как PS Times на immersive-g.com): системный Times New Roman, а где его нет (Android) — Tinos
@@ -44,6 +45,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ru" className={`${jost.variable} ${serif.variable} ${script.variable} ${gilda.variable}`} suppressHydrationWarning>
       <body>
+        {/* для поисковиков: бутик в Ташкенте, заказы в Telegram */}
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "Store",
+            name: "Maison De Mari",
+            description: "Парфюмерный бутик в Ташкенте: распив 5 и 10 мл и полные флаконы под заказ.",
+            url: "https://maison-de-mari.github.io/",
+            logo: "https://maison-de-mari.github.io/icon-512.png",
+            image: "https://maison-de-mari.github.io/icon-512.png",
+            address: { "@type": "PostalAddress", addressLocality: "Ташкент", addressCountry: "UZ" },
+            sameAs: ["https://t.me/Maisondemari"],
+          }}
+        />
         {/* фон сайта (кроме 3D-витрины) — бумага с гипсовым рельефом (розы и жасмин, лаванда и пионы, ирисы и роза) */}
         <SiteRelief />
         {/* с клавиатуры: первым Tab — сразу к содержимому, мимо меню */}

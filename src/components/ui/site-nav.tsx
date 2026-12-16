@@ -21,6 +21,7 @@ const SECTIONS: { href: string; label: string; match: (p: string) => boolean }[]
   { href: "/", label: "Главная", match: (p) => p === "/" },
   { href: "/vitrina/", label: "Витрина", match: (p) => p.startsWith("/vitrina") },
   { href: "/aromaty/", label: "Ароматы", match: (p) => p.startsWith("/aromaty") },
+  { href: "/voprosy/", label: "Вопросы", match: (p) => p.startsWith("/voprosy") },
 ];
 
 /** в меню телефона — ещё вход в админку (поиск, избранное и корзина там — в нижней панели, mobile-tabbar.tsx) */

@@ -47,6 +47,11 @@ export function SiteFooter() {
             <div className={`mt-5 space-y-3 ${body}`}>
               <p>Доставляем по Ташкенту. Стоимость и время менеджер назовёт, когда подтвердит заказ.</p>
               <p>Полные флаконы под заказ — цена в долларах, срок привоза назовёт менеджер.</p>
+              <p>
+                <Link href="/voprosy/" className={link}>
+                  Вопросы и ответы
+                </Link>
+              </p>
             </div>
           </section>
 
@@ -81,6 +86,15 @@ export function SiteFooter() {
             </Link>
             <Link href="/aromaty/" className={`min-h-11 content-center ${link}`}>
               Ароматы
+            </Link>
+            <Link href="/poisk/" className={`min-h-11 content-center ${link}`}>
+              Поиск
+            </Link>
+            <Link href="/izbrannoe/" className={`min-h-11 content-center ${link}`}>
+              Избранное
+            </Link>
+            <Link href="/voprosy/" className={`min-h-11 content-center ${link}`}>
+              Вопросы и ответы
             </Link>
             <button type="button" onClick={() => cartPanel.open()} className={`min-h-11 ${link}`}>
               Корзина
