@@ -16,6 +16,20 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 
+/**
+ * Сетка ароматов семейства — 2 / 3 / 4 колонки. Пустые места в последнем ряду не остаются: их занимает плитка
+ * «Вся полка» шириной ровно в недостающие колонки (на каждом размере экрана своё число). Классы — готовыми строками,
+ * чтобы Tailwind их увидел; --k — сколько колонок занимает плитка (по нему её арка той же высоты, что у карточек).
+ */
+const TILE = {
+  base: ["hidden", "[--k:1]"],
+  sm: ["sm:hidden", "sm:block sm:col-span-1 sm:[--k:1]", "sm:block sm:col-span-2 sm:[--k:2]"],
+  lg: ["lg:hidden", "lg:block lg:col-span-1 lg:[--k:1]", "lg:block lg:col-span-2 lg:[--k:2]", "lg:block lg:col-span-3 lg:[--k:3]"],
+};
+/** кнопка под сеткой — только когда последний ряд заполнен и плитки нет */
+const MORE = { base: ["", "hidden"], sm: ["sm:block", "sm:hidden"], lg: ["lg:block", "lg:hidden"] };
+const gap = (n: number, cols: number) => (n % cols ? cols - (n % cols) : 0);
+
 /** скорость бегущей ленты, px/с */
 const SPEED = 28;
 /** копий ленты подряд: средняя — «настоящая», крайние — для бесконечного круга */
@@ -203,6 +217,11 @@ export function FamilyShelf() {
   }, []);
 
   const loop = Array.from({ length: COPIES }, (_, c) => FAMILIES.map((f) => ({ f, c }))).flat();
+  const count = fam.items.length;
+  const free = [gap(count, 2), gap(count, 3), gap(count, 4)] as const;
+  const tileCls = `${TILE.base[free[0]]} ${TILE.sm[free[1]]} ${TILE.lg[free[2]]}`;
+  const moreCls = `${MORE.base[free[0] ? 1 : 0]} ${MORE.sm[free[1] ? 1 : 0]} ${MORE.lg[free[2] ? 1 : 0]}`;
+  const shelfHref = fam.mood ? `/aromaty/#mood-${fam.mood}` : "/aromaty/";
 
   return (
     <section aria-labelledby="families-title" className="relative pt-24 pb-28 text-ink sm:pt-32">
@@ -327,11 +346,43 @@ export function FamilyShelf() {
                     <AromaCard a={a} />
                   </motion.li>
                 ))}
+                {/* плитка «Вся полка» — на пустых местах последнего ряда: арка с натюрмортом семейства, как у карточек */}
+                <motion.li
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, ease: EASE, delay: reduce ? 0 : Math.min(count, 8) * 0.04 }}
+                  className={`@container ${tileCls}`}
+                >
+                  <Link href={shelfHref} className="group block text-center focus-visible:outline-none">
+                    {/* --w — ширина одной колонки: арка высотой 5:4 от неё и с её скруглением, как у соседних карточек */}
+                    <span className="relative block h-[calc(var(--w)*1.25)] w-full rounded-t-[calc(var(--w)/2)] rounded-b-2xl bg-card/75 ring-1 ring-ink/[0.06] transition-shadow duration-500 [--w:calc((100cqw_-_(var(--k)_-_1)*1rem)/var(--k))] group-hover:shadow-[0_18px_40px_-24px_rgba(90,60,25,0.5)] group-hover:ring-gold/40 group-focus-visible:ring-2 group-focus-visible:ring-gold">
+                      <span className="absolute inset-0 [clip-path:inset(0_round_calc(var(--w)/2)_calc(var(--w)/2)_1rem_1rem)]">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`${BASE}${fam.img}`}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                        />
+                        <span aria-hidden className="absolute inset-0 bg-[linear-gradient(to_top,rgba(31,25,20,0.28),transparent_45%)]" />
+                      </span>
+                      <span aria-hidden className="absolute right-2.5 bottom-2.5 grid size-11 place-items-center rounded-full bg-card/90 text-ink shadow-sm ring-1 ring-ink/10 backdrop-blur-md transition-colors duration-300 group-hover:bg-ink group-hover:text-night">
+                        <svg viewBox="0 0 24 24" className="size-4 transition-transform duration-500 group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M4 12h15M14 7l5 5-5 5" />
+                        </svg>
+                      </span>
+                    </span>
+                    <span className="mt-4 block text-[10px] font-medium uppercase tracking-[0.26em] text-gold">{fam.mood ? "Вся полка" : "Весь каталог"}</span>
+                    <span className="mt-1 block font-serif text-[19px] leading-snug">{fam.mood ? `«${fam.title}» в витрине` : "Все ароматы бутика"}</span>
+                    <span className="mt-1 block text-[13px] text-soft">{fam.notes}</span>
+                  </Link>
+                </motion.li>
               </ul>
 
-              <div className="mt-14 text-center">
+              <div className={`mt-14 text-center ${moreCls}`}>
                 <Link
-                  href={fam.mood ? `/aromaty/#mood-${fam.mood}` : "/aromaty/"}
+                  href={shelfHref}
                   className="group relative inline-flex h-[52px] items-center gap-3 overflow-hidden rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink"
                 >
                   <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
