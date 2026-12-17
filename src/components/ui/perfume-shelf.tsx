@@ -274,8 +274,9 @@ function GlassShelf() {
     <div aria-hidden data-shelf-glass className="relative isolate -mt-[calc(var(--u)*10)] h-[calc(var(--u)*30)] [--u:0.7px] sm:[--u:1px]">
       {/* тень полки на стене: тёплая, ровная по всей длине, тает вниз */}
       <div className="absolute inset-x-0 top-[calc(var(--u)*21)] h-[calc(var(--u)*30)] bg-[linear-gradient(to_bottom,rgba(120,90,60,0.16),rgba(120,90,60,0.06)_45%,transparent)] [mask-image:linear-gradient(to_right,transparent,black_4%,black_96%,transparent)]" />
-      {/* блик, который пробегает по стеклу, когда полка появляется (GSAP) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(var(--u)*21)] overflow-hidden">
+      {/* блик, который пробегает по стеклу, когда полка появляется (GSAP): обрезан точно по стеклу — верх со скошенными
+          торцами и кромка, — а к концам полки тает, чтобы за краем стекла не вспыхивал светлый уголок */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(var(--u)*21)] overflow-hidden [clip-path:polygon(2.4%_0,97.6%_0,100%_calc(var(--u)*15),100%_100%,0_100%,0_calc(var(--u)*15))] [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
         <div data-shelf-glint className="invisible absolute inset-y-0 left-0 w-[12%] skew-x-[-30deg] bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.9),transparent)]" />
       </div>
       {/* верх стекла: почти невидим — стена просвечивает; тонкий контур заднего края и скошенных перспективой торцов */}
@@ -288,7 +289,8 @@ function GlassShelf() {
       <div className="absolute inset-x-0 top-[calc(var(--u)*21)] h-px bg-[rgba(236,230,214,0.85)]" />
       {/* латунные держатели: цилиндр по центру кромки, сквозь него проходит стекло; ниже — его отражение */}
       {["left-[5%] -translate-x-1/2", "right-[5%] translate-x-1/2"].map((pos) => (
-        <div key={pos} className={`absolute top-[calc(var(--u)*7)] ${pos} w-[calc(var(--u)*20)]`}>
+        // держатель — перед стеклом и над бликом: блик по латуни не проходит
+        <div key={pos} className={`absolute top-[calc(var(--u)*7)] z-20 ${pos} w-[calc(var(--u)*20)]`}>
           <div className={`relative h-[calc(var(--u)*23)] rounded-[calc(var(--u)*3)] ${brass} shadow-[calc(var(--u)*3)_calc(var(--u)*4)_calc(var(--u)*6)_rgba(80,60,40,0.25)]`}>
             <div className="absolute inset-x-0 top-0 h-[calc(var(--u)*3)] rounded-t-[calc(var(--u)*3)] bg-[linear-gradient(to_right,#b98d5c,#f3dfba_35%,#d6b386_60%,#a07448)]" />
             <div className="absolute inset-x-0 top-[calc(var(--u)*8)] h-[calc(var(--u)*6)] bg-[rgba(176,186,168,0.55)]" />
