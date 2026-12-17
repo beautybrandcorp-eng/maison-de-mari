@@ -15,6 +15,8 @@ const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 /** Время Ташкента (UTC+5) */
 const tz = (iso: string) => new Date(+new Date(iso) + 5 * 3600_000);
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+/** начало периода: полночь по Ташкенту, `days` календарных дней назад считая сегодня — как столбцы графика */
+const periodFrom = (days: number) => Date.parse(dayKey(tz(new Date().toISOString())) + "T00:00:00Z") - 5 * 3600_000 - (days - 1) * 86400_000;
 const FAMILY_OF = new Map<string, string[]>();
 for (const f of FAMILIES) for (const a of f.items) FAMILY_OF.set(a.slug, [...(FAMILY_OF.get(a.slug) ?? []), f.id]);
 const FAMILY_TITLE = new Map(FAMILIES.map((f) => [f.id, f.title]));
@@ -27,7 +29,7 @@ type FamRow = { id: string; label: string; qty: number; revenue: number; orders:
 type ProductRow = { slug: string; name: string; brand: string; qty: number; revenue: number; orders: number; views: number; adds: number; favs: number; rating: number | null };
 
 function compute(orders: Order[], events: Event[], reviews: Review[], days: number, names: Names) {
-  const from = Date.now() - days * 86400_000;
+  const from = periodFrom(days);
   const live = orders.filter((o) => o.status !== "cancelled" && +new Date(o.created_at) >= from);
   const ev = events.filter((e) => +new Date(e.created_at) >= from);
   const revenue = live.reduce((s, o) => s + o.total, 0);
@@ -584,8 +586,9 @@ export function Analytics({ orders, events, reviews, names, demo }: { orders: Or
 export function dashboardData(orders: Order[], names: Names) {
   const live = orders.filter((o) => o.status !== "cancelled");
   const today = dayKey(tz(new Date().toISOString()));
-  const weekFrom = Date.now() - 7 * 86400_000;
-  const prevFrom = Date.now() - 14 * 86400_000;
+  // неделя — те же 7 календарных дней, что на графике; сравнение — с отрезком той же длины перед ней
+  const weekFrom = periodFrom(7);
+  const prevFrom = weekFrom - (Date.now() - weekFrom);
   const todayOrders = live.filter((o) => dayKey(tz(o.created_at)) === today);
   const week = live.filter((o) => +new Date(o.created_at) >= weekFrom);
   const prev = live.filter((o) => +new Date(o.created_at) >= prevFrom && +new Date(o.created_at) < weekFrom);
