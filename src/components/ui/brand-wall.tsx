@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { aromas, type AromaWithImages } from "@/data/aromas";
 import { AromaCard, plural } from "./aroma-card";
 import { SectionHead } from "./section-head";
+import { ORDER_TG } from "@/lib/contacts";
 
 /**
  * «Бренды в бутике» — стена квадратных плиток с фирменными логотипами брендов (надпись как в оригинале, у кого есть — эмблема).
@@ -184,7 +185,7 @@ export function BrandWall() {
                 <ActionTile href="/aromaty/" title="Все ароматы" note={`${aromas.length} ${plural(aromas.length)}`} icon="arrow" />
               </motion.li>
               <motion.li variants={cell} className={spanCls(1)} inert={hidden(BRANDS.length + 1)}>
-                <ActionTile href="https://t.me/Maisondemari" external title="Не нашли бренд?" note="Спросите в Telegram" noteShort="В Telegram" icon="tg" />
+                <ActionTile href={ORDER_TG} external title="Не нашли бренд?" note="Спросите в Telegram" noteShort="В Telegram" icon="tg" />
               </motion.li>
             </motion.ul>
           </div>

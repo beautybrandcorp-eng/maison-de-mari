@@ -28,7 +28,7 @@ import {
 } from "./data";
 import { NewsAdmin } from "./news-admin";
 import { Receipts } from "./receipts";
-import { Avatar, MeContext, STAFF, StaffBadge, staffByName, useMe, type Staff } from "./staff";
+import { Avatar, MeContext, STAFF, StaffBadge, checkOfflinePassword, staffByLogin, staffByName, useMe, type Staff } from "./staff";
 
 /**
  * Админка Maison De Mari (/admin): «Кто сегодня работает?» → свой логин и пароль,
@@ -122,6 +122,15 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
     setError("");
     if (!email.trim() || !password) return setError("Введите логин (почту) и пароль.");
     setBusy(true);
+    // база ещё не подключена: пароль проверяется по отпечатку в staff.tsx
+    if (!supabaseEnabled) {
+      const ok = await checkOfflinePassword(email, password).catch(() => false);
+      setBusy(false);
+      const s = staffByLogin(email);
+      if (ok && s) demo(s.name);
+      else setError("Неверный логин или пароль.");
+      return;
+    }
     try {
       const s = await signIn(email.trim(), password);
       if (!(await isAdmin(s.access_token).catch(() => false))) {
@@ -184,7 +193,7 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
             </div>
             {supabaseEnabled && forgot !== "off" ? (
               <Forgot who={who} state={forgot} busy={busy} error={error} onAsk={askReset} onBack={() => (setForgot("off"), setError(""))} />
-            ) : supabaseEnabled ? (
+            ) : (
               <form onSubmit={submit} noValidate className="mt-6 space-y-4">
                 <div>
                   <label htmlFor="a-email" className="mb-1.5 block text-sm font-medium">
@@ -206,20 +215,17 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
                 <button type="submit" className="a-btn a-btn-gold w-full" disabled={busy}>
                   {busy ? "Входим…" : "Войти"}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => (setForgot("ask"), setError(""))}
-                  className="mx-auto block min-h-11 px-3 text-sm text-[var(--a-muted)] underline-offset-4 hover:text-[var(--a-text)] hover:underline"
-                >
-                  Забыли пароль?
-                </button>
+                {/* просьба о новом пароле уходит через базу — без неё кнопки нет */}
+                {supabaseEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => (setForgot("ask"), setError(""))}
+                    className="mx-auto block min-h-11 px-3 text-sm text-[var(--a-muted)] underline-offset-4 hover:text-[var(--a-text)] hover:underline"
+                  >
+                    Забыли пароль?
+                  </button>
+                ) : null}
               </form>
-            ) : (
-              <div className="mt-6">
-                <button type="button" className="a-btn a-btn-gold w-full" onClick={() => demo(who.name)}>
-                  Войти
-                </button>
-              </div>
             )}
           </section>
         )}

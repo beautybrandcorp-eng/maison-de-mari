@@ -10,12 +10,32 @@ import { createContext, useContext } from "react";
 export type Staff = { name: string; login: string; role: string; color: string };
 
 export const STAFF: Staff[] = [
-  { name: "Малика", login: "malika@maisondemari.uz", role: "Администратор", color: "#c9a468" },
-  { name: "Дилноза", login: "dilnoza@maisondemari.uz", role: "Менеджер заказов", color: "#c9828f" },
-  { name: "Севара", login: "sevara@maisondemari.uz", role: "Контент и ароматы", color: "#8fb8c9" },
+  { name: "Королева", login: "koroleva@maisondemari.uz", role: "Администратор", color: "#c9a468" },
+  { name: "Мари", login: "mari@maisondemari.uz", role: "Менеджер", color: "#c9828f" },
+  { name: "Арина", login: "arina@maisondemari.uz", role: "Менеджер", color: "#8fb8c9" },
 ];
 
 export const staffByName = (name?: string | null) => STAFF.find((s) => s.name === name);
+export const staffByLogin = (login: string) => STAFF.find((s) => s.login === login.trim().toLowerCase());
+
+/**
+ * Пока база Supabase не подключена — вход по выданным паролям с проверкой в браузере.
+ * В коде только отпечаток SHA-256 строки «логин:пароль», самих паролей здесь нет.
+ * С базой пароли проверяет Supabase (те же аккаунты создаются там), а эти отпечатки не используются.
+ */
+const OFFLINE: Record<string, string> = {
+  "koroleva@maisondemari.uz": "e2828b099a88020d07564796084301930ad877554eaff5509bd1d6807d33a459",
+  "mari@maisondemari.uz": "d1d57fac6ab5f23073b3317469352d119c6802070ba1d79da5772ac99bdeb9be",
+  "arina@maisondemari.uz": "6f7017df625b20a8836ad195ec7824377ce5de905617cb6322d65e87513cf81a",
+};
+
+export async function checkOfflinePassword(login: string, password: string): Promise<boolean> {
+  const key = login.trim().toLowerCase();
+  const want = OFFLINE[key];
+  if (!want || !globalThis.crypto?.subtle) return false;
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${key}:${password}`));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("") === want;
+}
 
 /** Кто сейчас работает в админке */
 export const MeContext = createContext<string>("");

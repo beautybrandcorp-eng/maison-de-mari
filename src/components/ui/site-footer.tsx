@@ -3,14 +3,13 @@
 import Link from "next/link";
 import { Monogram3D } from "./monogram-3d";
 import { cartPanel } from "@/lib/cart";
+import { MANAGERS, tgLink } from "@/lib/contacts";
 
 /**
  * Подвал каждой страницы: объёмная 3D-монограмма MDM (мрамор и золото) с золотой надписью, под ним — как заказать, доставка, контакты
- * и нижняя строка. Только подтверждённые факты: заказы и вопросы — Telegram @Maisondemari, город — Ташкент,
+ * и нижняя строка. Только подтверждённые факты: заказы — менеджеры в Telegram (src/lib/contacts.ts), город — Ташкент,
  * распив 5 и 10 мл и полные флаконы; стоимость и время доставки называет менеджер.
  */
-
-const TG = "https://t.me/Maisondemari";
 
 const label = "text-[11px] font-medium uppercase tracking-[0.3em] text-gold";
 const body = "text-[15px] leading-relaxed text-soft";
@@ -60,17 +59,20 @@ export function SiteFooter() {
               Контакты
             </h2>
             <div className={`mt-5 space-y-3 ${body}`}>
-              <a href={TG} target="_blank" rel="noopener" className="group inline-flex min-h-11 items-center gap-3 text-ink">
-                <span className="grid size-10 place-items-center rounded-full ring-1 ring-gold/40 transition-colors group-hover:bg-gold/10">
-                  <svg aria-hidden viewBox="0 0 24 24" className="size-[18px] text-gold" fill="currentColor">
-                    <path d="M21.5 4.3 18.4 19c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.7 8.6-7.8c.4-.3-.1-.5-.6-.2L6.6 13 2 11.6c-1-.3-1-1 .2-1.5L20.1 3.2c.8-.3 1.6.2 1.4 1.1Z" />
-                  </svg>
-                </span>
-                <span>
-                  <span className="block text-[15px] underline decoration-gold/40 underline-offset-4 transition-colors group-hover:decoration-gold">@Maisondemari</span>
-                  <span className="block text-[13px] text-soft">Заказы и вопросы — в Telegram</span>
-                </span>
-              </a>
+              {/* для заказа — менеджеры (src/lib/contacts.ts), ниже — Telegram самого бутика */}
+              {[...MANAGERS.map((m) => ({ user: m, note: "Менеджер · для заказа" })), { user: "Maisondemari", note: "Maison De Mari в Telegram" }].map((c) => (
+                <a key={c.user} href={tgLink(c.user)} target="_blank" rel="noopener" className="group flex min-h-11 items-center gap-3 text-ink">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full ring-1 ring-gold/40 transition-colors group-hover:bg-gold/10">
+                    <svg aria-hidden viewBox="0 0 24 24" className="size-[18px] text-gold" fill="currentColor">
+                      <path d="M21.5 4.3 18.4 19c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.7 8.6-7.8c.4-.3-.1-.5-.6-.2L6.6 13 2 11.6c-1-.3-1-1 .2-1.5L20.1 3.2c.8-.3 1.6.2 1.4 1.1Z" />
+                    </svg>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block break-all text-[15px] underline decoration-gold/40 underline-offset-4 transition-colors group-hover:decoration-gold">@{c.user}</span>
+                    <span className="block text-[13px] text-soft">{c.note}</span>
+                  </span>
+                </a>
+              ))}
               <p>Ташкент, Узбекистан</p>
             </div>
           </section>

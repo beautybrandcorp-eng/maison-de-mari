@@ -9,16 +9,16 @@ import { aromas } from "@/data/aromas";
 import { cart, cartPanel, countOf, kindOf, lineMoney, totalOf, totalText, usdTotalOf, useCart, useCartOpen, type CartItem } from "@/lib/cart";
 import { orderCode, submitOrder } from "@/lib/live";
 import { receiptPopup, saveReceipt, type ReceiptData } from "@/lib/receipt";
+import { MANAGERS, tgLink } from "@/lib/contacts";
 
 /**
  * Корзина — панель справа (на телефоне во весь экран). Три шага:
  * список (фото, объём, количество, удалить, итог) → оформление (имя, телефон, адрес) →
- * готово: открывается Telegram @Maisondemari с готовым текстом заказа, текст заодно копируется
+ * готово: открывается Telegram выбранного менеджера (src/lib/contacts.ts) с готовым текстом заказа, текст заодно копируется
  * (если Telegram не подставит его сам — покупатель просто вставит).
  * Фокус внутри панели, Esc закрывает, фокус возвращается на кнопку корзины. Данные формы запоминаются в браузере.
  */
 
-const TG_USER = "Maisondemari";
 const FORM_KEY = "mdm-checkout";
 const EASE: [number, number, number, number] = [0.32, 0.72, 0, 1]; // как выдвижные панели iOS
 
@@ -298,6 +298,9 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // кому отправить: кнопка, которой отправили форму (Enter — первая, основной менеджер)
+    const chosen = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value;
+    const to = MANAGERS.find((m) => m === chosen) ?? MANAGERS[0];
     const err: typeof errors = {};
     if (f.name.trim().length < 2) err.name = "Как к вам обращаться?";
     const digits = f.phone.replace(/\D/g, "");
@@ -330,8 +333,9 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
       total: totalOf(items),
     });
     navigator.clipboard?.writeText(text).catch(() => {});
-    window.open(`https://t.me/${TG_USER}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    window.open(tgLink(to, text), "_blank", "noopener");
     window.sessionStorage.setItem("mdm-last-order", text);
+    window.sessionStorage.setItem("mdm-last-manager", to);
     // чек с QR-кодом для обмена и возврата: принтер печатает его сразу, копия — в «Моих чеках»
     const receipt: ReceiptData = {
       c: code,
@@ -351,7 +355,7 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
     <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <div className="no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-6 sm:px-7">
         <p className="text-[14px] leading-relaxed text-soft">
-          Заказ уйдёт сообщением в Telegram <span className="text-ink">@{TG_USER}</span> — менеджер подтвердит наличие, доставку и оплату.
+          Заказ уйдёт сообщением в Telegram одному из менеджеров — выберите внизу, кому отправить. Менеджер подтвердит наличие, доставку и оплату.
         </p>
         <Field id="co-name" label="Имя" error={errors.name}>
           {(p) => <input {...p} type="text" autoComplete="name" value={f.name} onChange={(e) => set("name")(e.target.value)} />}
@@ -373,11 +377,24 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
         </div>
         <button
           type="submit"
+          value={MANAGERS[0]}
           className="group relative mt-5 inline-flex h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-ink text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
         >
           <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
           <TgIcon />
-          <span className="relative">Отправить в Telegram</span>
+          <span className="relative">
+            Отправить <span className="text-[13px] normal-case tracking-[0.02em]">@{MANAGERS[0]}</span>
+          </span>
+        </button>
+        <button
+          type="submit"
+          value={MANAGERS[1]}
+          className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[11px] font-medium uppercase tracking-[0.28em] text-ink ring-1 ring-ink/15 transition-colors hover:ring-gold/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+        >
+          <TgIcon />
+          <span>
+            Отправить <span className="text-[13px] normal-case tracking-[0.02em]">@{MANAGERS[1]}</span>
+          </span>
         </button>
       </div>
     </form>
@@ -422,13 +439,21 @@ export function DoneStep({ onAgain }: { onAgain: () => void }) {
       return "";
     }
   });
+  const [to] = useState<string>(() => {
+    try {
+      return window.sessionStorage.getItem("mdm-last-manager") ?? MANAGERS[0];
+    } catch {
+      return MANAGERS[0];
+    }
+  });
+  const other = MANAGERS.find((m) => m !== to) ?? MANAGERS[1];
   const [copied, setCopied] = useState(false);
-  const link = `https://t.me/${TG_USER}?text=${encodeURIComponent(text)}`;
+  const link = tgLink(to, text);
   return (
     <div className="flex flex-1 flex-col px-5 py-8 sm:px-7">
       <p className="font-serif text-[1.35rem] leading-snug">Осталось отправить сообщение в Telegram.</p>
       <p className="mt-3 text-[15px] leading-relaxed text-soft">
-        Мы открыли чат <span className="text-ink">@{TG_USER}</span> с текстом заказа. Если поле сообщения пустое — текст уже скопирован, просто вставьте его и отправьте.
+        Мы открыли чат менеджера <span className="text-ink">@{to}</span> с текстом заказа. Если поле сообщения пустое — текст уже скопирован, просто вставьте его и отправьте.
       </p>
       <pre className="no-scrollbar mt-6 max-h-56 overflow-auto whitespace-pre-wrap rounded-xl bg-night p-4 font-sans text-[13px] leading-relaxed text-ink/85 ring-1 ring-ink/10">{text}</pre>
       <div className="mt-6 flex flex-col gap-3">
@@ -451,6 +476,14 @@ export function DoneStep({ onAgain }: { onAgain: () => void }) {
         >
           {copied ? "Текст скопирован" : "Скопировать текст заказа"}
         </button>
+        <a
+          href={tgLink(other, text)}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex min-h-11 items-center justify-center text-[13px] text-soft underline decoration-ink/20 underline-offset-4 transition-colors hover:text-ink"
+        >
+          Отправить другому менеджеру — @{other}
+        </a>
       </div>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-ink/10 pt-5">
         <button type="button" onClick={onAgain} className="min-h-11 text-[12px] text-soft underline decoration-ink/20 underline-offset-4 transition-colors hover:text-ink">

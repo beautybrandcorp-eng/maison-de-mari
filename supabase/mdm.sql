@@ -325,13 +325,13 @@ create trigger mdm_reviews_stamp before update on public.mdm_reviews for each ro
 insert into public.admins (user_id, name, is_owner)
 select u.id, s.name, s.is_owner
 from (values
-  ('malika@maisondemari.uz', 'Малика', true),
-  ('dilnoza@maisondemari.uz', 'Дилноза', false),
-  ('sevara@maisondemari.uz', 'Севара', false)
+  ('koroleva@maisondemari.uz', 'Королева', true),
+  ('mari@maisondemari.uz', 'Мари', false),
+  ('arina@maisondemari.uz', 'Арина', false)
 ) as s (email, name, is_owner)
 join auth.users u on lower(u.email) = s.email
 on conflict (user_id) do update set name = excluded.name, is_owner = excluded.is_owner;
 
 -- Администратор сама забыла пароль: выполните здесь же, в SQL Editor, одну строку,
 -- вписав новый пароль (не короче 8 знаков) вместо НОВЫЙ-ПАРОЛЬ:
---   update auth.users set encrypted_password = extensions.crypt('НОВЫЙ-ПАРОЛЬ', extensions.gen_salt('bf', 10)) where email = 'malika@maisondemari.uz';
+--   update auth.users set encrypted_password = extensions.crypt('НОВЫЙ-ПАРОЛЬ', extensions.gen_salt('bf', 10)) where email = 'koroleva@maisondemari.uz';

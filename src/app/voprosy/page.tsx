@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Ornament, SectionHead } from "@/components/ui/section-head";
 import { JsonLd } from "@/components/ui/json-ld";
+import { MANAGERS, MANAGERS_TEXT, tgLink } from "@/lib/contacts";
 
 export const metadata: Metadata = {
   title: "Вопросы и ответы — Maison De Mari",
@@ -9,7 +10,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/voprosy/" },
 };
 
-const TG = "https://t.me/Maisondemari";
 
 /**
  * Подложка под текстом поверх рельефа — как этикетка флакона: тёплая бумага (от белого к бумажному),
@@ -26,7 +26,7 @@ function Diamond() {
 
 /**
  * Частые вопросы. Только то, что бутик уже говорит на сайте: распив 5 и 10 мл в сумах, флаконы под заказ в долларах,
- * заказ уходит в Telegram @Maisondemari, доставка по Ташкенту, стоимость, сроки, оплату и условия обмена называет менеджер.
+ * заказ уходит менеджеру в Telegram (src/lib/contacts.ts), доставка по Ташкенту, стоимость, сроки, оплату и условия обмена называет менеджер.
  */
 const QA: { q: string; a: string }[] = [
   {
@@ -39,7 +39,7 @@ const QA: { q: string; a: string }[] = [
   },
   {
     q: "Как оформить заказ?",
-    a: "Выберите аромат и объём, положите в корзину и оформите заказ. Он придёт нам сообщением в Telegram @Maisondemari, и менеджер подтвердит наличие, доставку и оплату. Можно и сразу написать нам в Telegram.",
+    a: `Выберите аромат и объём, положите в корзину и оформите заказ. Он придёт сообщением менеджеру в Telegram — ${MANAGERS_TEXT}, и менеджер подтвердит наличие, доставку и оплату. Можно и сразу написать менеджеру в Telegram.`,
   },
   {
     q: "Как работает доставка?",
@@ -101,11 +101,19 @@ export default function FaqPage() {
         <Diamond />
         <p className="relative font-serif text-[clamp(1.5rem,3vw,1.9rem)] text-ink">Не нашли ответа?</p>
         <Ornament className="relative mt-4" />
-        <p className="relative mt-4 text-[15px] text-soft">Заказы и вопросы — в Telegram @Maisondemari.</p>
+        <p className="relative mt-4 text-[15px] text-soft">Для заказа и вопросов — менеджеры в Telegram.</p>
         <div className="relative mt-7 flex flex-wrap justify-center gap-3">
-          <a href={TG} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center rounded-full bg-ink px-6 text-[14px] tracking-[0.04em] text-night transition-colors hover:bg-ink/85">
-            Написать в Telegram
-          </a>
+          {MANAGERS.map((m, i) => (
+            <a
+              key={m}
+              href={tgLink(m)}
+              target="_blank"
+              rel="noopener"
+              className={`inline-flex min-h-11 items-center rounded-full px-6 text-[14px] tracking-[0.04em] transition-colors ${i === 0 ? "bg-ink text-night hover:bg-ink/85" : "text-ink ring-1 ring-gold/50 hover:bg-gold/10"}`}
+            >
+              @{m}
+            </a>
+          ))}
           <Link href="/aromaty/" className="inline-flex min-h-11 items-center rounded-full px-6 text-[14px] tracking-[0.04em] text-ink ring-1 ring-gold/50 transition-colors hover:bg-gold/10">
             Смотреть ароматы
           </Link>

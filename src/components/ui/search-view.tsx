@@ -6,6 +6,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { track, useAllAromas, type LiveAroma } from "@/lib/live";
 import { DETAILS, NOTE } from "@/data/notes";
 import { AromaCard, plural } from "./aroma-card";
+import { ORDER_TG } from "@/lib/contacts";
 
 /**
  * Поиск (/poisk): поле сверху, результаты — карточками, сразу по мере набора.
@@ -195,7 +196,7 @@ export function SearchView() {
               Проверьте написание или спросите нас в Telegram — привезём аромат под заказ.
             </p>
             <a
-              href="https://t.me/Maisondemari"
+              href={ORDER_TG}
               target="_blank"
               rel="noopener"
               className="mt-7 inline-flex h-12 items-center rounded-full bg-ink px-8 text-[11px] font-medium uppercase tracking-[0.26em] text-night transition-opacity hover:opacity-90"

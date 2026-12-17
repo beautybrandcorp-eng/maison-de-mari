@@ -4,6 +4,7 @@ import { FamilyShelf } from "@/components/ui/family-shelf";
 import { BrandWall } from "@/components/ui/brand-wall";
 import { SectionHead } from "@/components/ui/section-head";
 import { aromas } from "@/data/aromas";
+import { MANAGERS_TEXT } from "@/lib/contacts";
 
 /**
  * Главная — обычная страница бутика: первый экран (слоган, кнопки, арка с кадром 3D-витрины),
@@ -18,7 +19,7 @@ const BRANDS = [...new Set(aromas.map((a) => a.brand))].sort((a, b) => a.localeC
 const STEPS = [
   { t: "Выберите аромат", d: "Загляните в каталог или на 3D-витрину — у каждого флакона указаны ноты, описание и цена." },
   { t: "Выберите объём", d: "Распив 5 или 10 мл — или полный флакон." },
-  { t: "Отправьте заказ", d: "Корзина соберёт сообщение в Telegram @Maisondemari — менеджер подтвердит наличие, доставку и оплату." },
+  { t: "Отправьте заказ", d: `Корзина соберёт сообщение менеджеру в Telegram — ${MANAGERS_TEXT}. Он подтвердит наличие, доставку и оплату.` },
 ];
 
 export default function Home() {

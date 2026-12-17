@@ -3,7 +3,7 @@
 import { aromas } from "@/data/aromas";
 import type { AromaRow, NewsRow, OrderItem } from "@/lib/live";
 import { changePassword, rest, upload } from "@/lib/supabase";
-import { staffByName } from "./staff";
+import { checkOfflinePassword, staffByName } from "./staff";
 
 /**
  * Данные админки: заказы и чеки, отзывы, правки ароматов, уведомления, события аналитики.
@@ -130,7 +130,7 @@ export function liveApi(token: string, email: string): Api {
 
 const NAMES = ["Дилфуза", "Азиз", "Камила", "Шахзод", "Нигора", "Тимур", "Мадина", "Жасур", "Лола", "Рустам", "Севинч", "Бехруз"];
 const STREETS = ["Чиланзар, 9 кв.", "Юнусабад, 4", "Мирзо-Улугбек, ул. Буюк Ипак Йули", "Яккасарай, ул. Шота Руставели", "Сергели, 7", "Шайхантахур, ул. Навои"];
-const STAFF_NAMES = ["Малика", "Дилноза", "Севара"];
+const STAFF_NAMES = ["Королева", "Мари", "Арина"];
 
 function rnd(seed: number) {
   let s = seed;
@@ -212,8 +212,8 @@ export function demoApi(me: string): Api {
   orders.sort((x, y) => y.created_at.localeCompare(x.created_at));
   // пара обращений по чекам — чтобы раздел «Чеки» было видно в деле
   const done = orders.filter((o) => o.status === "done");
-  if (done[3]) Object.assign(done[3], { after_sale: "exchange", after_sale_note: "Пример: поменяли 5 ml на 10 ml, доплата 360 000", after_sale_at: new Date(now - 3 * 3600_000).toISOString(), after_sale_by: "Малика" });
-  if (done[9]) Object.assign(done[9], { after_sale: "refund", after_sale_note: "Пример: флакон пришёл с трещиной, вернули деньги", after_sale_at: new Date(now - 30 * 3600_000).toISOString(), after_sale_by: "Дилноза" });
+  if (done[3]) Object.assign(done[3], { after_sale: "exchange", after_sale_note: "Пример: поменяли 5 ml на 10 ml, доплата 360 000", after_sale_at: new Date(now - 3 * 3600_000).toISOString(), after_sale_by: "Мари" });
+  if (done[9]) Object.assign(done[9], { after_sale: "refund", after_sale_note: "Пример: флакон пришёл с трещиной, вернули деньги", after_sale_at: new Date(now - 30 * 3600_000).toISOString(), after_sale_by: "Арина" });
 
   const ago = (h: number) => new Date(now - h * 3600_000).toISOString();
   const s0 = sellable[0]?.slug ?? aromas[0].slug;
@@ -222,14 +222,14 @@ export function demoApi(me: string): Api {
   let reviews: Review[] = [
     { id: "d1", created_at: ago(2), slug: s0, name: "Пример", rating: 5, text: "Пример отзыва: шлейф держится весь день, на второй день ещё слышно на шарфе.", status: "pending" },
     { id: "d2", created_at: ago(9), slug: s1, name: "Пример", rating: 4, text: "Пример отзыва: взяла распив 5 мл на пробу — теперь хочу флакон.", status: "pending" },
-    { id: "d3", created_at: ago(40), slug: s2, name: "Пример", rating: 5, text: "Пример отзыва: доставили в тот же день, всё аккуратно упаковано.", status: "approved", moderated_by: "Севара" },
+    { id: "d3", created_at: ago(40), slug: s2, name: "Пример", rating: 5, text: "Пример отзыва: доставили в тот же день, всё аккуратно упаковано.", status: "approved", moderated_by: "Королева" },
   ];
   let rows: AromaRowEx[] = [];
   let news: NewsRow[] = [
-    { id: "demo-1", created_at: ago(48), tag: "Акция", title: "−10% на второй распив", text: "До конца недели: второй распив в заказе — со скидкой 10%.", img: null, href: "https://t.me/Maisondemari", published: true, updated_by: "Малика" },
+    { id: "demo-1", created_at: ago(48), tag: "Акция", title: "−10% на второй распив", text: "До конца недели: второй распив в заказе — со скидкой 10%.", img: null, href: "https://t.me/Maisondemari", published: true, updated_by: "Королева" },
   ];
-  // просьба о новом пароле — чтобы администратор видела, как это выглядит
-  let requests: PasswordRequest[] = [{ name: "Дилноза", created_at: ago(1.5) }];
+  // просьб о новом пароле без базы не бывает
+  const requests: PasswordRequest[] = [];
   const events: Event[] = [];
   for (let k = 0; k < 2700; k++) {
     const a = R() < 0.25 ? aromas[Math.floor(R() * aromas.length)] : pick();
@@ -275,12 +275,15 @@ export function demoApi(me: string): Api {
     events: (since) => wait(events.filter((e) => e.created_at >= since)),
     upload: async (file) => URL.createObjectURL(file),
     isOwner: async () => staffByName(me)?.role === "Администратор",
+    // пароли без базы хранить негде: текущий проверяем, но сменить можно только после подключения Supabase
     changePassword: async (current) => {
-      if (!current) throw new Error("wrong");
+      const login = staffByName(me)?.login ?? "";
+      if (!(await checkOfflinePassword(login, current))) throw new Error("wrong");
+      throw new Error("no_database");
     },
     passwordRequests: () => wait(requests),
-    setPassword: async (name) => {
-      requests = requests.filter((q) => q.name !== name);
+    setPassword: async () => {
+      throw new Error("no_database");
     },
   };
 }

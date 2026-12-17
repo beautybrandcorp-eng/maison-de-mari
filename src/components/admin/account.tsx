@@ -19,7 +19,7 @@ function makePassword() {
   return `${s.slice(0, 5)}-${s.slice(5)}`;
 }
 
-/** родительный падеж для «пароль для …»: Малика → Малики, Дилноза → Дилнозы */
+/** родительный падеж для «пароль для …»: Королева → Королевы, Арина → Арины, Мари — не склоняется */
 const forName = (name: string) => (/[кгхжшчщ]а$/.test(name) ? `${name.slice(0, -1)}и` : name.endsWith("а") ? `${name.slice(0, -1)}ы` : name);
 
 export function Account({ api, owner, requests, onRequests }: { api: Api; owner: boolean; requests: PasswordRequest[]; onRequests: (r: PasswordRequest[]) => void }) {
@@ -77,7 +77,9 @@ function ChangePassword({ api }: { api: Api }) {
               ? "Пароль слишком простой — добавьте цифры и большие буквы."
               : code === "reauthentication_needed"
                 ? "Supabase просит войти заново: нажмите «Выйти», войдите и повторите."
-                : "Не получилось — проверьте интернет и попробуйте ещё раз.",
+                : code === "no_database"
+                  ? "Сменить пароль можно будет после подключения базы. Пока действует выданный пароль."
+                  : "Не получилось — проверьте интернет и попробуйте ещё раз.",
       );
     } finally {
       setBusy(false);
@@ -158,7 +160,13 @@ function StaffPasswords({ api, requests, onRequests }: { api: Api; requests: Pas
       setDone({ name, pwd });
       setOpen(null);
     } catch (e) {
-      setErr(String(e).includes("only owner") ? "Ставить пароли может только администратор." : "Не сохранилось — проверьте интернет и попробуйте ещё раз.");
+      setErr(
+        String(e).includes("only owner")
+          ? "Ставить пароли может только администратор."
+          : String(e).includes("no_database")
+            ? "Поставить новый пароль можно будет после подключения базы."
+            : "Не сохранилось — проверьте интернет и попробуйте ещё раз.",
+      );
     } finally {
       setBusy(false);
     }

@@ -11,6 +11,7 @@ import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { GlassRing, type RingSpec } from "./glass-showcase/glass-ring";
 import { RevealText } from "./reveal-text";
 import { quality, useQuality } from "@/lib/quality";
+import { ORDER_TG as TG } from "@/lib/contacts";
 
 /*
  * Круглая 3D-витрина Maison De Mari (по мотивам Deck Rack Add To Cart).
@@ -21,7 +22,6 @@ import { quality, useQuality } from "@/lib/quality";
  */
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const TG = "https://t.me/Maisondemari";
 const EASE = [0.22, 1, 0.36, 1] as const;
 /**
  * Флаконы на витрине — фото, неподвижно стоят лицом наружу кольца. Для кольца берём облегчённые копии
@@ -481,7 +481,7 @@ function Card({ aroma, index, onClose, reduce }: { aroma: AromaWithImages; index
                 </div>
                 {a.soldOut && !inCart ? (
                   <a
-                    href="https://t.me/Maisondemari"
+                    href={TG}
                     target="_blank"
                     rel="noopener"
                     className="inline-flex h-12 items-center rounded-full px-6 text-[11px] font-medium uppercase tracking-[0.24em] text-soft ring-1 ring-ink/15 transition-colors hover:text-ink"

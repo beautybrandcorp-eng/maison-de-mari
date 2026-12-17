@@ -26,9 +26,9 @@ import { useReviews } from "@/lib/reviews";
 import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { track, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
+import { ORDER_TG as TG } from "@/lib/contacts";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const TG = "https://t.me/Maisondemari";
 const SPRING = { type: "spring" as const, bounce: 0, duration: 0.55 };
 /** фото флакона: у кого есть новое студийное (photos.ts) — оно со всех сторон, как у флаконов только со снимком спереди */
 const img = (slug: string, view: "front" | "back" | "side") =>

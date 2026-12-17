@@ -9,6 +9,7 @@ import { track, useAllAromas } from "@/lib/live";
 import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
 import { useReviews } from "@/lib/reviews";
+import { ORDER_TG as TG } from "@/lib/contacts";
 
 /**
  * Страница нового аромата из админки (/aromat/?s=slug): сайт статический, своей страницы у такого аромата нет —
@@ -16,7 +17,6 @@ import { useReviews } from "@/lib/reviews";
  */
 const EASE = [0.22, 1, 0.36, 1] as const;
 const noop = () => () => {};
-const TG = "https://t.me/Maisondemari";
 
 export function ExtraAroma() {
   const reduce = useReducedMotion();
