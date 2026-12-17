@@ -42,7 +42,7 @@ function parseQuery(q: string): { receipt: ReceiptData | null; code?: string; te
  * Раздел «Чеки»: все чеки заказов с сайта, поиск по номеру/телефону/ссылке из QR,
  * сканер QR камерой (в QR чека покупателя — ссылка /chek/#…), бумажный чек, обмен и возврат с подписью сотрудницы.
  */
-export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: (id: number, patch: OrderPatch) => void; demo: boolean }) {
+export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: number, patch: OrderPatch) => void }) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sel, setSel] = useState<number | null>(null);
@@ -182,7 +182,7 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
 
         <aside className="xl:sticky xl:top-6">
           {paper ? (
-            <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} demo={demo} />
+            <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} />
           ) : (
             <p className="a-panel px-5 py-8 text-center text-sm text-[var(--a-muted)]">
               {code ? `Чека ${code} нет в базе за последние 90 дней.` : "Выберите чек в списке, найдите по номеру или отсканируйте QR с чека покупателя."}
@@ -206,7 +206,7 @@ export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: 
 }
 
 /** Чек + обмен/возврат */
-function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: OrderPatch) => void; demo: boolean }) {
+function ReceiptCard({ paper, order, onPatch }: { paper: ReceiptData; order?: Order; onPatch: (id: number, patch: OrderPatch) => void }) {
   const [note, setNote] = useState(order?.after_sale_note ?? "");
   const url = receiptUrl(paper);
   const mark = (after_sale: "exchange" | "refund" | null) => {
@@ -256,7 +256,6 @@ function ReceiptCard({ paper, order, onPatch, demo }: { paper: ReceiptData; orde
                 </button>
               ) : null}
             </div>
-            {demo ? <p className="text-xs text-[var(--a-muted)]">Демо: отметки видны, но не сохраняются.</p> : null}
           </>
         ) : (
           <p className="text-[var(--a-muted)]">Этого чека нет в базе: заказ мог быть оформлен до подключения базы. Данные выше — из самого QR-кода.</p>

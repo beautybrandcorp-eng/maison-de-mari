@@ -215,13 +215,9 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
                 </button>
               </form>
             ) : (
-              <div className="mt-6 space-y-4 text-sm leading-relaxed">
-                <p className="text-[var(--a-muted)]">
-                  База ещё не подключена, поэтому логин и пароль пока не проверяются. Когда подключите Supabase, каждая сотрудница войдёт своим логином и паролем
-                  (см. <code>supabase/mdm.sql</code>).
-                </p>
+              <div className="mt-6">
                 <button type="button" className="a-btn a-btn-gold w-full" onClick={() => demo(who.name)}>
-                  Открыть демо как {who.name}
+                  Войти
                 </button>
               </div>
             )}
@@ -494,11 +490,11 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
               <Avatar name={me} size={30} />
               <div className="min-w-0 leading-tight">
                 <p className="truncate font-medium">{me}</p>
-                <p className="truncate text-xs text-[var(--a-muted)]">{demo ? "Демо-режим" : (staffByName(me)?.role ?? email)}</p>
+                <p className="truncate text-xs text-[var(--a-muted)]">{staffByName(me)?.role ?? email}</p>
               </div>
             </div>
           ) : (
-            <p className="truncate pt-1 text-xs text-[var(--a-muted)]">{demo ? "Демо-режим" : email}</p>
+            <p className="truncate pt-1 text-xs text-[var(--a-muted)]">{email}</p>
           )}
           <div className="flex gap-2">
             <a href="/" className="a-btn a-btn-line flex-1" target="_blank" rel="noopener">
@@ -512,12 +508,6 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
       </aside>
 
       <main id="main" className="min-w-0 px-4 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-9">
-        {demo ? (
-          <p className="a-panel mb-6 border-[var(--a-line-strong)] px-4 py-3 text-sm text-[var(--a-muted)]">
-            <span className="font-semibold text-[var(--a-gold)]">Демо-режим.</span> База не подключена: заказы, чеки и отзывы ниже — примеры, изменения не
-            сохраняются.
-          </p>
-        ) : null}
         {error ? (
           <p className="a-panel mb-6 border-[var(--a-rose)]/40 px-4 py-3 text-sm text-[var(--a-rose)]" role="alert">
             {error}
@@ -532,7 +522,7 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
           ) : tab === "orders" ? (
             <Orders orders={orders} loading={loading} onPatch={patchOrder} onReload={load} />
           ) : tab === "receipts" ? (
-            <Receipts orders={orders} onPatch={patchOrder} demo={demo} />
+            <Receipts orders={orders} onPatch={patchOrder} />
           ) : tab === "reviews" ? (
             <Reviews reviews={reviews} names={names} rows={rows} loading={loading} onModerate={moderate} />
           ) : tab === "add" ? (

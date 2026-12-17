@@ -147,8 +147,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
       const title = `${brand.trim()} ${name.trim()}`;
       setMessage(
         edit
-          ? `Изменения «${title}» сохранены${me ? ` — ${me}` : ""}${api.demo ? ". Это демо: на сайт не попадут." : " и уже видны на сайте."}`
-          : `Аромат «${title}» добавлен${me ? ` — ${me}` : ""}${api.demo ? ". Это демо: на сайт не попадёт." : " и уже виден на сайте."}`,
+          ? `Изменения «${title}» сохранены${me ? ` — ${me}` : ""}${api.demo ? "." : " и уже видны на сайте."}`
+          : `Аромат «${title}» добавлен${me ? ` — ${me}` : ""}${api.demo ? "." : " и уже виден на сайте."}`,
       );
       if (!edit) {
         setBrand("");
@@ -444,7 +444,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
               ))}
             </ul>
           ) : (
-            <p className="a-panel px-5 py-6 text-sm text-[var(--a-muted)]">{api.demo ? "В демо список пуст. Здесь будут ароматы, которые вы опубликуете." : "Пока ничего не добавлено."}</p>
+            <p className="a-panel px-5 py-6 text-sm text-[var(--a-muted)]">Пока ничего не добавлено.</p>
           )}
         </section>
       )}

@@ -65,7 +65,7 @@ function ChangePassword({ api }: { api: Api }) {
       setCurrent("");
       setNext("");
       setAgain("");
-      setDone(api.demo ? "Это демо: пароль не меняется." : "Пароль изменён. В следующий раз входите с новым паролем.");
+      setDone("Пароль изменён. В следующий раз входите с новым паролем.");
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       setErr(
@@ -173,7 +173,7 @@ function StaffPasswords({ api, requests, onRequests }: { api: Api; requests: Pas
 
       {done ? (
         <p role="status" className="mt-4 rounded-xl border border-[var(--a-line-strong)] px-4 py-3 text-sm">
-          {api.demo ? "Демо: пароль не меняется. " : ""}Новый пароль для {forName(done.name)}: <strong className="a-num select-all font-semibold text-[var(--a-gold)]">{done.pwd}</strong>
+          Новый пароль для {forName(done.name)}: <strong className="a-num select-all font-semibold text-[var(--a-gold)]">{done.pwd}</strong>
         </p>
       ) : null}
 
