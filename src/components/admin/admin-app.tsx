@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { aromas } from "@/data/aromas";
 import { dropLiveCache, type NewsRow } from "@/lib/live";
 import { currentSession, forgotPassword, isAdmin, myName, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
 import { Account } from "./account";
 import { AddAroma } from "./add-aroma";
 import { AromasAdmin } from "./aromas-admin";
-import { Analytics, BarList, DailyColumns, dashboardData, type Names } from "./analytics";
+import { Analytics, BarList, Big, DailyColumns, dashboardData, type Names } from "./analytics";
 import {
   ORDER_STATUS,
   REVIEW_STATUS,
@@ -458,22 +459,20 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
 
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15.5rem_minmax(0,1fr)]">
-      {/* боковое меню (на телефоне — полоса сверху) */}
+      {/* боковое меню на компьютере; на телефоне и планшете — шапка сверху и панель вкладок снизу (MobileNav) */}
       <aside className="sticky top-0 z-20 border-b border-[var(--a-line)] bg-[var(--a-bg)]/95 backdrop-blur lg:h-dvh lg:border-b-0 lg:border-r lg:bg-transparent">
         <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:py-7">
           <div>
             <p className="whitespace-nowrap font-script text-3xl leading-none text-[var(--a-gold)] lg:text-[1.8rem]">Maison De Mari</p>
             <p className="mt-1.5 hidden text-xs text-[var(--a-muted)] lg:block">Админка бутика</p>
           </div>
-          <div className="flex items-center gap-1 lg:hidden">
-            {me ? <Avatar name={me} size={28} /> : null}
-            <ThemeToggle />
-            <button type="button" onClick={onExit} className="a-btn a-btn-quiet">
-              Выйти
+          {me ? (
+            <button type="button" onClick={() => go("account")} aria-label={`Мой аккаунт: ${me}`} className="grid size-11 place-items-center rounded-full lg:hidden">
+              <Avatar name={me} size={32} />
             </button>
-          </div>
+          ) : null}
         </div>
-        <nav aria-label="Разделы админки" className="flex gap-1 overflow-x-auto px-3 pb-3 [scrollbar-width:none] lg:mt-2 lg:flex-col lg:px-3">
+        <nav aria-label="Разделы админки" className="mt-2 hidden flex-col gap-1 px-3 lg:flex">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -513,7 +512,7 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
         </div>
       </aside>
 
-      <main id="main" className="min-w-0 px-4 pb-16 pt-6 sm:px-8 lg:px-10 lg:pt-9">
+      <main id="main" className="min-w-0 px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 lg:px-10 lg:pb-16 lg:pt-9">
         {error ? (
           <p className="a-panel mb-6 border-[var(--a-rose)]/40 px-4 py-3 text-sm text-[var(--a-rose)]" role="alert">
             {error}
@@ -542,7 +541,183 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
           )}
         </div>
       </main>
+      <MobileNav tab={tab} go={go} counts={counts} me={me} email={email} onExit={onExit} />
     </div>
+  );
+}
+
+/* ——————————————————— телефон и планшет: панель вкладок снизу ——————————————————— */
+
+/** под большим пальцем — четыре раздела, которые открывают чаще всего; остальное — в «Ещё» */
+const BAR: Tab[] = ["overview", "orders", "receipts", "reviews"];
+const MORE_ICON = "M5 7h14M5 12h14M5 17h14";
+
+function Count({ n }: { n?: number }) {
+  return n ? (
+    <span className="a-num absolute -right-2.5 -top-1.5 min-w-[1.1rem] rounded-full bg-[var(--a-gold)] px-1 text-center text-[0.65rem] font-bold leading-[1.1rem] text-[var(--a-on-gold)]">
+      {n}
+    </span>
+  ) : null;
+}
+
+function MobileNav({
+  tab,
+  go,
+  counts,
+  me,
+  email,
+  onExit,
+}: {
+  tab: Tab;
+  go: (t: Tab) => void;
+  counts: Partial<Record<Tab, number>>;
+  me: string;
+  email?: string;
+  onExit: () => void;
+}) {
+  const [more, setMore] = useState(false);
+  const reduce = useReducedMotion();
+  const rest = TABS.filter((t) => !BAR.includes(t.id));
+  const inMore = !BAR.includes(tab);
+  const moreCount = rest.reduce((n, t) => n + (counts[t.id] ?? 0), 0);
+
+  useEffect(() => {
+    if (!more) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMore(false);
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [more]);
+
+  const pick = (t: Tab) => {
+    setMore(false);
+    go(t);
+  };
+  const line = (
+    <motion.span
+      layoutId="a-bar-line"
+      aria-hidden
+      className="absolute inset-x-[30%] top-0 h-[2px] rounded-full bg-[var(--a-gold)]"
+      transition={reduce ? { duration: 0 } : { type: "spring", bounce: 0.2, duration: 0.5 }}
+    />
+  );
+  const item = (on: boolean) =>
+    `relative flex h-full w-full flex-col items-center justify-center gap-1 text-[0.68rem] font-medium transition-colors ${on ? "text-[var(--a-gold)]" : "text-[var(--a-muted)] active:text-[var(--a-text)]"}`;
+
+  return (
+    <>
+      <nav
+        aria-label="Разделы админки"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--a-line)] bg-[var(--a-bg)]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_40px_-28px_rgba(0,0,0,0.6)] backdrop-blur-md lg:hidden"
+      >
+        <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
+          {BAR.map((id) => {
+            const t = TABS.find((x) => x.id === id)!;
+            const on = tab === id;
+            return (
+              <li key={id}>
+                <button type="button" onClick={() => pick(id)} aria-current={on ? "page" : undefined} className={item(on)}>
+                  {on ? line : null}
+                  <span className="relative">
+                    <Icon d={t.icon} size={22} />
+                    <Count n={counts[id]} />
+                  </span>
+                  {t.label}
+                </button>
+              </li>
+            );
+          })}
+          <li>
+            <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more} className={item(inMore)}>
+              {inMore ? line : null}
+              <span className="relative">
+                <Icon d={MORE_ICON} size={22} />
+                <Count n={moreCount} />
+              </span>
+              {inMore ? TABS.find((t) => t.id === tab)?.label.split(" ")[0] : "Ещё"}
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <AnimatePresence>
+        {more ? (
+          <>
+            <motion.div
+              key="shade"
+              aria-hidden
+              className="fixed inset-0 z-40 bg-black/55 lg:hidden"
+              onClick={() => setMore(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+            />
+            <motion.div
+              key="sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Все разделы"
+              className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-[1.75rem] border-t border-[var(--a-line-strong)] bg-[var(--a-panel)] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 lg:hidden"
+              initial={reduce ? { opacity: 0 } : { y: "100%" }}
+              animate={reduce ? { opacity: 1 } : { y: 0 }}
+              exit={reduce ? { opacity: 0 } : { y: "100%" }}
+              transition={{ type: "spring", bounce: 0, duration: 0.38 }}
+              drag={reduce ? false : "y"}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              onDragEnd={(_, i) => (i.offset.y > 80 || i.velocity.y > 500) && setMore(false)}
+            >
+              {/* ручка: шторку можно смахнуть вниз */}
+              <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-[var(--a-line-strong)]" />
+              {me ? (
+                <div className="mb-3 flex items-center gap-3 px-1">
+                  <Avatar name={me} size={40} />
+                  <div className="min-w-0 leading-tight">
+                    <p className="truncate font-medium">{me}</p>
+                    <p className="truncate text-xs text-[var(--a-muted)]">{staffByName(me)?.role ?? email}</p>
+                  </div>
+                </div>
+              ) : null}
+              <ul className="grid grid-cols-2 gap-2">
+                {rest.map((t) => {
+                  const on = tab === t.id;
+                  return (
+                    // нечётный последний раздел — на всю ширину, без пустого места рядом
+                    <li key={t.id} className="odd:last:col-span-2">
+                      <button
+                        type="button"
+                        onClick={() => pick(t.id)}
+                        aria-current={on ? "page" : undefined}
+                        className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3.5 text-left text-sm transition-colors ${
+                          on ? "border-[var(--a-gold)] text-[var(--a-gold)]" : "border-[var(--a-line)] bg-[var(--a-bg)] active:border-[var(--a-line-strong)]"
+                        }`}
+                      >
+                        <Icon d={t.icon} size={20} />
+                        <span className="min-w-0 flex-1">{t.label}</span>
+                        {counts[t.id] ? (
+                          <span className="a-num rounded-full bg-[var(--a-gold)] px-1.5 text-[0.7rem] font-bold leading-5 text-[var(--a-on-gold)]">{counts[t.id]}</span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-3 flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <ThemeToggle wide />
+                </div>
+                <a href="/" className="a-btn a-btn-line" target="_blank" rel="noopener">
+                  Сайт
+                </a>
+                <button type="button" onClick={onExit} className="a-btn a-btn-quiet">
+                  Выйти
+                </button>
+              </div>
+            </motion.div>
+          </>
+        ) : null}
+      </AnimatePresence>
+    </>
   );
 }
 
@@ -591,9 +766,9 @@ function Overview({ orders, reviews, names, loading, go, onReload }: { orders: O
       </Head>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stats.map((s) => (
-          <button key={s.label} type="button" onClick={() => go(s.tab)} className="a-panel group p-5 text-left transition-colors hover:border-[var(--a-line-strong)]">
+          <button key={s.label} type="button" onClick={() => go(s.tab)} className="a-panel group min-w-0 p-4 text-left transition-colors hover:border-[var(--a-line-strong)] sm:p-5">
             <p className="text-xs text-[var(--a-muted)]">{s.label}</p>
-            <p className="a-num font-display mt-2 text-2xl text-[var(--a-text)] sm:text-[1.7rem]">{s.value}</p>
+            <Big value={s.value} className="mt-2" />
             {s.note ? <p className="mt-1 text-xs text-[var(--a-muted)]">{s.note}</p> : null}
           </button>
         ))}

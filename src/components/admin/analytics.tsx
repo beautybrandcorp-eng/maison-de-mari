@@ -195,9 +195,13 @@ export function DailyColumns({ data, height = 200 }: { data: { key: string; valu
           ))}
         </div>
         {hover !== null ? (
+          // у краёв подсказка прижимается к столбцу сбоку, чтобы не вылезать за карточку;
+          // на телефоне — внутри графика, а не поверх заголовка
           <div
-            className="a-panel pointer-events-none absolute -top-2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap px-3 py-2 text-xs"
-            style={{ left: `${(hover + 0.5) * W}%` }}
+            className={`a-panel pointer-events-none absolute top-1 z-10 whitespace-nowrap px-3 py-2 text-xs sm:-top-2 sm:-translate-y-full ${
+              hover < data.length / 4 ? "" : hover >= (data.length * 3) / 4 ? "-translate-x-full" : "-translate-x-1/2"
+            }`}
+            style={{ left: `${(hover < data.length / 4 ? hover : hover >= (data.length * 3) / 4 ? hover + 1 : hover + 0.5) * W}%` }}
           >
             <span className="text-[var(--a-muted)]">{fmtLong(data[hover].key)}</span>
             <span className="a-num ml-2 font-semibold">{sum(data[hover].value)}</span>
@@ -311,11 +315,30 @@ function Card({ title, sub, children, className = "" }: { title: string; sub?: s
   );
 }
 
+/**
+ * Крупное число в карточке. «сум» — мельче и отдельным словом: на узком телефоне
+ * оно переносится на новую строку, а цифры не вылезают за край карточки.
+ */
+export function Big({ value, className = "" }: { value: string; className?: string }) {
+  const m = value.match(/^(.*?)\s(сум)$/);
+  return (
+    <p className={`a-num font-display text-[1.4rem] leading-tight text-[var(--a-text)] sm:text-[1.7rem] ${className}`}>
+      {m ? (
+        <>
+          {m[1]} <span className="whitespace-nowrap text-[0.62em] text-[var(--a-muted)]">{m[2]}</span>
+        </>
+      ) : (
+        value
+      )}
+    </p>
+  );
+}
+
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="a-panel p-5">
+    <div className="a-panel min-w-0 p-4 sm:p-5">
       <p className="text-xs text-[var(--a-muted)]">{label}</p>
-      <p className="a-num font-display mt-2 text-2xl sm:text-[1.7rem]">{value}</p>
+      <Big value={value} className="mt-2" />
       {note ? <p className="mt-1 text-xs text-[var(--a-muted)]">{note}</p> : null}
     </div>
   );

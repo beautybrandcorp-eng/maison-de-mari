@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReceiptPaper } from "@/components/ui/receipt-view";
 import { decodeReceipt, receiptUrl, type ReceiptData } from "@/lib/receipt";
+import { Big } from "./analytics";
 import { sum, type Order, type OrderPatch } from "./data";
 import { StaffBadge } from "./staff";
 
@@ -47,6 +48,15 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
   const [filter, setFilter] = useState<Filter>("all");
   const [sel, setSel] = useState<number | null>(null);
   const [scan, setScan] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+
+  // пока экран уже 1280 px, бумажный чек стоит под списком — после выбора сразу прокручиваем к нему
+  const pick = (id: number) => {
+    setSel(id);
+    if (matchMedia("(min-width: 1280px)").matches) return;
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => cardRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" }));
+  };
 
   const withCode = useMemo(() => orders.filter((o) => o.code), [orders]);
   const { receipt: scanned, code, text } = parseQuery(q);
@@ -92,9 +102,9 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
           ["Обменов", String(stats.exchange)],
           ["Возвратов", String(stats.refund)],
         ].map(([l, v]) => (
-          <div key={l} className="a-panel px-5 py-4">
+          <div key={l} className="a-panel min-w-0 px-4 py-4 sm:px-5">
             <p className="text-xs text-[var(--a-muted)]">{l}</p>
-            <p className="a-num font-display mt-1 text-2xl">{v}</p>
+            <Big value={v} className="mt-1" />
           </div>
         ))}
       </div>
@@ -128,59 +138,99 @@ export function Receipts({ orders, onPatch }: { orders: Order[]; onPatch: (id: n
       </div>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-        <div className="a-panel overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="text-xs text-[var(--a-muted)]">
-              <tr className="border-b border-[var(--a-line)]">
-                <th className="px-4 py-3 font-medium">Чек</th>
-                <th className="px-4 py-3 font-medium">Покупатель</th>
-                <th className="px-4 py-3 font-medium">Доставка</th>
-                <th className="px-4 py-3 text-right font-medium">Сумма</th>
-                <th className="px-4 py-3 font-medium">Обращение</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--a-line)]">
+        <div className="min-w-0">
+          {/* телефон: список карточками, без прокрутки вбок */}
+          {list.length ? (
+            <ul className="a-panel divide-y divide-[var(--a-line)] md:hidden">
               {list.map((o) => {
                 const active = current?.id === o.id;
                 return (
-                  <tr key={o.id} onClick={() => setSel(o.id)} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/70" : ""}`}>
-                    <td className="px-4 py-2.5">
-                      <button type="button" className={`whitespace-nowrap font-mono text-[0.82rem] ${active ? "text-[var(--a-gold)]" : ""}`}>
-                        {o.code}
-                      </button>
-                      <span className="block whitespace-nowrap text-xs text-[var(--a-muted)]">{when(o.created_at)}</span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="block whitespace-nowrap">{o.name}</span>
-                      <span className="a-num block whitespace-nowrap text-xs text-[var(--a-muted)]">{o.phone}</span>
-                    </td>
-                    <td className="max-w-[12rem] truncate px-4 py-2.5 text-[var(--a-muted)]">{o.address || "—"}</td>
-                    <td className="a-num whitespace-nowrap px-4 py-2.5 text-right">{sum(o.total)}</td>
-                    <td className="px-4 py-2.5">
-                      {o.after_sale ? (
-                        <span className="flex flex-wrap items-center gap-1.5">
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      onClick={() => pick(o.id)}
+                      aria-current={active ? "true" : undefined}
+                      className={`flex w-full items-start gap-3 px-4 py-3.5 text-left ${active ? "bg-[var(--a-raised)]/70" : "active:bg-[var(--a-raised)]/40"}`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className={`block font-mono text-[0.8rem] ${active ? "text-[var(--a-gold)]" : ""}`}>{o.code}</span>
+                        <span className="mt-0.5 block truncate text-sm">{o.name}</span>
+                        <span className="a-num block truncate text-xs text-[var(--a-muted)]">
+                          {o.phone} · {when(o.created_at)}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1.5">
+                        <span className="a-num whitespace-nowrap text-sm">{sum(o.total)}</span>
+                        {o.after_sale ? (
                           <span className="a-chip" style={{ color: AFTER[o.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
                             {AFTER[o.after_sale].label}
                           </span>
-                          <StaffBadge name={o.after_sale_by} />
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--a-muted)]">—</span>
-                      )}
-                    </td>
-                  </tr>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
                 );
               })}
-            </tbody>
-          </table>
-          {list.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">
+            </ul>
+          ) : (
+            <p className="a-panel px-4 py-8 text-center text-sm text-[var(--a-muted)] md:hidden">
               {withCode.length ? "Ничего не нашлось." : "Чеков пока нет: они появляются, когда покупатели оформляют заказ на сайте."}
             </p>
-          ) : null}
+          )}
+          <div className="a-panel relative hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[44rem] text-left text-sm">
+              <thead className="text-xs text-[var(--a-muted)]">
+                <tr className="border-b border-[var(--a-line)]">
+                  <th className="px-4 py-3 font-medium">Чек</th>
+                  <th className="px-4 py-3 font-medium">Покупатель</th>
+                  <th className="px-4 py-3 font-medium">Доставка</th>
+                  <th className="px-4 py-3 text-right font-medium">Сумма</th>
+                  <th className="px-4 py-3 font-medium">Обращение</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--a-line)]">
+                {list.map((o) => {
+                  const active = current?.id === o.id;
+                  return (
+                    <tr key={o.id} onClick={() => pick(o.id)} className={`cursor-pointer hover:bg-[var(--a-raised)]/40 ${active ? "bg-[var(--a-raised)]/70" : ""}`}>
+                      <td className="px-4 py-2.5">
+                        <button type="button" className={`whitespace-nowrap font-mono text-[0.82rem] ${active ? "text-[var(--a-gold)]" : ""}`}>
+                          {o.code}
+                        </button>
+                        <span className="block whitespace-nowrap text-xs text-[var(--a-muted)]">{when(o.created_at)}</span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className="block whitespace-nowrap">{o.name}</span>
+                        <span className="a-num block whitespace-nowrap text-xs text-[var(--a-muted)]">{o.phone}</span>
+                      </td>
+                      <td className="max-w-[12rem] truncate px-4 py-2.5 text-[var(--a-muted)]">{o.address || "—"}</td>
+                      <td className="a-num whitespace-nowrap px-4 py-2.5 text-right">{sum(o.total)}</td>
+                      <td className="px-4 py-2.5">
+                        {o.after_sale ? (
+                          <span className="flex flex-wrap items-center gap-1.5">
+                            <span className="a-chip" style={{ color: AFTER[o.after_sale].color, background: "color-mix(in srgb, currentColor 13%, transparent)" }}>
+                              {AFTER[o.after_sale].label}
+                            </span>
+                            <StaffBadge name={o.after_sale_by} />
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[var(--a-muted)]">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {list.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-[var(--a-muted)]">
+                {withCode.length ? "Ничего не нашлось." : "Чеков пока нет: они появляются, когда покупатели оформляют заказ на сайте."}
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        <aside className="xl:sticky xl:top-6">
+        <aside ref={cardRef} className="scroll-mt-24 xl:sticky xl:top-6">
           {paper ? (
             <ReceiptCard key={paper.c} paper={paper} order={current} onPatch={onPatch} />
           ) : (

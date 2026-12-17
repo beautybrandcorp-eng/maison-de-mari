@@ -122,6 +122,41 @@ export function AromasAdmin({ api, rows, onAdd, onChange }: { api: Api; rows: Ar
   const price = (p: Item) =>
     p.variants?.length ? p.variants.map((v) => `${v.label} — ${sum(v.price)}`) : p.usd?.length ? p.usd.map((u) => `${u.label} — ${u.usd} $`) : ["по запросу"];
   const href = (p: Item) => (p.origin === "admin" ? `/aromat/?s=${p.slug}` : `/aromaty/${p.slug}/`);
+  const stock = (p: Item, big?: boolean) => (
+    <button
+      type="button"
+      onClick={() => void toggleStock(p)}
+      title={p.soldOut ? "Отметить: есть в наличии" : "Отметить: нет в наличии"}
+      className={`a-chip hover:opacity-80 ${big ? "min-h-10 px-3.5" : ""}`}
+      style={{ color: p.soldOut ? "var(--a-grey)" : "var(--a-green)", background: "color-mix(in srgb, currentColor 13%, transparent)" }}
+    >
+      {p.soldOut ? "Нет в наличии" : "В наличии"}
+    </button>
+  );
+  const edit = (p: Item) => (
+    <button type="button" className="a-btn a-btn-line" onClick={() => startEdit(p)}>
+      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+        <path d="m13.5 6.5 4 4" />
+      </svg>
+      Редактировать
+    </button>
+  );
+  const marks = (p: Item) => (
+    <>
+      {p.origin === "edited" ? <span className="a-chip shrink-0 text-[var(--a-gold)]">изменён</span> : null}
+      {p.origin === "admin" ? <span className="a-chip shrink-0 text-[var(--a-blue)]">{p.hidden ? "скрыт" : "из админки"}</span> : null}
+      {p.createdBy ? <StaffBadge name={p.createdBy} action="добавила" /> : null}
+      {p.by && p.by !== p.createdBy ? <StaffBadge name={p.by} action={p.origin === "edited" ? "изменила" : "правила"} /> : null}
+    </>
+  );
+  const thumb = (p: Item, size: string) =>
+    p.image ? (
+      // eslint-disable-next-line @next/next/no-img-element -- маленькое превью
+      <img src={p.image} alt="" loading="lazy" className={`${size} shrink-0 rounded-lg bg-white object-contain p-0.5`} />
+    ) : (
+      <span className={`${size} shrink-0 rounded-lg bg-[var(--a-raised)]`} />
+    );
 
   return (
     <>
@@ -150,7 +185,44 @@ export function AromasAdmin({ api, rows, onAdd, onChange }: { api: Api; rows: Ar
           ))}
         </select>
       </div>
-      <div className="a-panel overflow-x-auto">
+      {/* телефон: карточки вместо широкой таблицы — всё видно без прокрутки вбок, кнопки под палец */}
+      {list.length ? (
+        <ul className="a-panel divide-y divide-[var(--a-line)] md:hidden">
+          {list.map((p) => (
+            <li key={p.slug} className="px-4 py-4">
+              <div className="flex gap-3">
+                {thumb(p, "size-14")}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-[var(--a-muted)]">{p.brand}</p>
+                  <p className="truncate font-medium">{p.name}</p>
+                  <p className="a-num mt-1 text-sm leading-snug">
+                    {price(p).map((l) => (
+                      <span key={l} className="block">
+                        {l}
+                      </span>
+                    ))}
+                    {p.bottle ? <span className="block text-xs text-[var(--a-muted)]">полный: {p.bottle}</span> : null}
+                  </p>
+                </div>
+              </div>
+              {p.origin !== "catalog" || p.createdBy || p.by ? <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{marks(p)}</div> : null}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {stock(p, true)}
+                <span className="flex-1" />
+                {edit(p)}
+                <a className="a-btn a-btn-line size-10 shrink-0 px-0" href={href(p)} target="_blank" rel="noopener" aria-label={`Открыть ${p.name} на сайте`} title="Открыть на сайте">
+                  <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                  </svg>
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="a-panel px-4 py-8 text-center text-sm text-[var(--a-muted)] md:hidden">Ничего не нашлось.</p>
+      )}
+      <div className="a-panel relative hidden overflow-x-auto md:block">
         <table className="w-full min-w-[48rem] text-left text-sm">
           <thead className="text-xs text-[var(--a-muted)]">
             <tr className="border-b border-[var(--a-line)]">
@@ -167,20 +239,12 @@ export function AromasAdmin({ api, rows, onAdd, onChange }: { api: Api; rows: Ar
               <tr key={p.slug} className="hover:bg-[var(--a-raised)]/40">
                 <td className="px-4 py-2.5">
                   <div className="flex items-center gap-3">
-                    {p.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- маленькое превью
-                      <img src={p.image} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg bg-white object-contain p-0.5" />
-                    ) : (
-                      <span className="size-11 shrink-0 rounded-lg bg-[var(--a-raised)]" />
-                    )}
+                    {thumb(p, "size-11")}
                     <span className="min-w-0">
                       <span className="block text-xs text-[var(--a-muted)]">{p.brand}</span>
                       <span className="block truncate">{p.name}</span>
                     </span>
-                    {p.origin === "edited" ? <span className="a-chip shrink-0 text-[var(--a-gold)]">изменён</span> : null}
-                    {p.origin === "admin" ? <span className="a-chip shrink-0 text-[var(--a-blue)]">{p.hidden ? "скрыт" : "из админки"}</span> : null}
-                    {p.createdBy ? <StaffBadge name={p.createdBy} action="добавила" /> : null}
-                    {p.by && p.by !== p.createdBy ? <StaffBadge name={p.by} action={p.origin === "edited" ? "изменила" : "правила"} /> : null}
+                    {marks(p)}
                   </div>
                 </td>
                 <td className="a-num px-4 py-2.5">
@@ -191,26 +255,10 @@ export function AromasAdmin({ api, rows, onAdd, onChange }: { api: Api; rows: Ar
                   ))}
                   {p.bottle ? <span className="block whitespace-nowrap text-xs text-[var(--a-muted)]">полный: {p.bottle}</span> : null}
                 </td>
-                <td className="whitespace-nowrap px-4 py-2.5">
-                  <button
-                    type="button"
-                    onClick={() => void toggleStock(p)}
-                    title={p.soldOut ? "Отметить: есть в наличии" : "Отметить: нет в наличии"}
-                    className="a-chip hover:opacity-80"
-                    style={{ color: p.soldOut ? "var(--a-grey)" : "var(--a-green)", background: "color-mix(in srgb, currentColor 13%, transparent)" }}
-                  >
-                    {p.soldOut ? "Нет в наличии" : "В наличии"}
-                  </button>
-                </td>
+                <td className="whitespace-nowrap px-4 py-2.5">{stock(p)}</td>
                 <td className="px-4 py-2.5">
                   <div className="flex justify-end gap-1.5">
-                    <button type="button" className="a-btn a-btn-line" onClick={() => startEdit(p)}>
-                      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
-                        <path d="m13.5 6.5 4 4" />
-                      </svg>
-                      Редактировать
-                    </button>
+                    {edit(p)}
                     <a className="a-btn a-btn-quiet" href={href(p)} target="_blank" rel="noopener">
                       Открыть
                     </a>
