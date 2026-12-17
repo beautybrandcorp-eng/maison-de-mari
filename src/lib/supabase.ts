@@ -4,16 +4,23 @@
  * Ключи при сборке: NEXT_PUBLIC_SUPABASE_URL и NEXT_PUBLIC_SUPABASE_ANON_KEY (секреты GitHub → pages.yml).
  * anon-ключ публичный по замыслу Supabase: доступ ограничивают правила RLS.
  */
-export const SB_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-export const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+export const SB_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+export const SB_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
 export const supabaseEnabled = Boolean(SB_URL && SB_KEY);
 
 export type Session = { access_token: string; refresh_token: string; expires_at: number; email: string };
 
 const SESSION_KEY = "mdm-admin-session";
 
+/**
+ * Подходит и старый anon-ключ (JWT «eyJ…»), и новый publishable («sb_publishable_…»).
+ * Новый ключ — не JWT, в Authorization его не кладём: Supabase сам считает запрос анонимным по apikey.
+ */
+const KEY_IS_JWT = SB_KEY.startsWith("eyJ");
+
 export function headers(token?: string): Record<string, string> {
-  return { apikey: SB_KEY, Authorization: `Bearer ${token ?? SB_KEY}`, "Content-Type": "application/json" };
+  const bearer = token ?? (KEY_IS_JWT ? SB_KEY : "");
+  return { apikey: SB_KEY, ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}), "Content-Type": "application/json" };
 }
 
 export async function rest<T = unknown>(path: string, init: RequestInit & { token?: string } = {}): Promise<T> {
