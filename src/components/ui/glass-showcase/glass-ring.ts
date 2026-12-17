@@ -70,7 +70,8 @@ export class GlassRing {
   private S: number;
   private extra: { dispose(): void }[] = [];
   private living: TurnTable;
-  private room: Rotunda;
+  /** зал вокруг стола; на главной его нет — там только стол с флаконами на фоне страницы */
+  private room: Rotunda | null = null;
   /** радиус подставки под каждым флаконом */
   private standR: number[];
   /** стол-карусель: текущая скорость самовращения и сколько секунд витрину не трогают */
@@ -164,14 +165,15 @@ export class GlassRing {
     private root = "",
     private lite = false,
     /**
-     * hero — витрина в арке на главной: тот же стол, но без появления (флаконы уже стоят),
-     * кадр как на широком экране, обрезанный по бокам (стол крупно, края уходят за арку).
+     * hero — витрина на главной: тот же стол, но без появления (флаконы уже стоят) и без зала —
+     * только круглый стол с флаконами на фоне страницы, целиком в кадре.
      */
     private hero = false,
   ) {
     this.n = specs.length;
     this.slots = Math.max(3, this.n);
-    this.S = this.n > 3 ? 0.68 : 1;
+    // на главной стол виден целиком и мелко — флаконы на нём крупнее, чтобы читались этикетки
+    this.S = this.n > 3 ? (hero ? 0.86 : 0.68) : 1;
     this.step = (Math.PI * 2) / this.slots;
     const touch = (this.touch = window.matchMedia("(pointer: coarse)").matches);
     this.alive = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -213,12 +215,14 @@ export class GlassRing {
     this.scene.add(this.living.group);
     // медальон пола: внутреннее кольцо — сразу за цоколем стола, точно вокруг его оси
     const Rm = (this.living.Rt * 1.1) / MEDAL_RING;
-    // зал просторный: стол стоит посередине, между медальоном и стенами — свободный гипсовый пол
-    // на витрине за надписью — промежуток между букетами, в арке на главной — букет посередине
-    this.room = new Rotunda({ Rw: this.living.Rt * 3.3, Rm, yFloor: this.living.yFloor, base: this.root, aniso, onLoad: wake, title: true });
-    this.scene.add(this.room.group);
-    this.scene.fog = this.room.fog;
-    this.room.setDark(getTheme() === "dark", true);
+    // зал просторный: стол стоит посередине, между медальоном и стенами — свободный гипсовый пол;
+    // на главной зала нет: круглый стол с флаконами стоит прямо на фоне страницы
+    if (!this.hero) {
+      this.room = new Rotunda({ Rw: this.living.Rt * 3.3, Rm, yFloor: this.living.yFloor, base: this.root, aniso, onLoad: wake, title: true });
+      this.scene.add(this.room.group);
+      this.scene.fog = this.room.fog;
+      this.room.setDark(getTheme() === "dark", true);
+    }
     // подставка — чуть шире флакона, но не шире половины промежутка до соседа
     const chord = 2 * this.R * Math.sin(this.step / 2);
     this.standR = specs.map((s) => Math.min(chord * 0.44, Math.max(0.45, widthOf(s) * this.S * 0.5 * 1.16)));
@@ -233,7 +237,7 @@ export class GlassRing {
     });
     this.offTheme = onTheme(() => {
       this.living.setDark(getTheme() === "dark");
-      this.room.setDark(getTheme() === "dark");
+      this.room?.setDark(getTheme() === "dark");
       this.force = true;
       this.loop();
     });
@@ -356,7 +360,49 @@ export class GlassRing {
     this.portrait = !this.hero && aspect < 0.85;
     const t = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const span = this.R + HT * 0.45;
-    if (this.portrait && this.n > 3) {
+    if (this.hero) {
+      // главная: весь круглый стол целиком (без зала), чуть сверху — чтобы читался круг;
+      // по ширине — стол с флаконами и мягкая тень на полу, по высоте — от тени до верха дальних флаконов
+      const lv = this.living;
+      const el = THREE.MathUtils.degToRad(26);
+      const top = HT * this.S * 1.04;
+      const p = new THREE.Vector3();
+      let dist = (lv.Rt * 2.2) / t;
+      let ly = lv.yFloor * 0.4;
+      for (let k = 0; k < 40; k++) {
+        this.camera.position.set(0, ly + Math.sin(el) * dist, Math.cos(el) * dist);
+        this.camera.lookAt(0, ly, 0);
+        this.camera.updateMatrixWorld();
+        let wx = 0;
+        let y0 = Infinity;
+        let y1 = -Infinity;
+        for (let j = 0; j < 48; j++) {
+          const a = (j / 48) * Math.PI * 2;
+          const sx = Math.sin(a);
+          const cz = Math.cos(a);
+          // [радиус, высота, предел по краю кадра]: верх флаконов, край столешницы, цоколь — с полем;
+          // мягкая тень на полу — целиком, до самого края (обрезанная краем холста, она видна прямоугольником)
+          for (const [r, y, m] of [
+            [this.R, top, 0.92],
+            [lv.Rt, 0, 0.92],
+            [lv.Rt, lv.yFloor, 0.92],
+            [lv.Rt * 1.25, lv.yFloor, 1],
+          ]) {
+            p.set(sx * r, y, cz * r).project(this.camera);
+            wx = Math.max(wx, Math.abs(p.x) / m);
+            y0 = Math.min(y0, p.y / m);
+            y1 = Math.max(y1, p.y / m);
+          }
+        }
+        const need = Math.max(wx, (y1 - y0) / 2);
+        // середину по высоте — в центр кадра
+        ly += ((y1 + y0) / 2) * dist * t * 0.9;
+        if (Math.abs(need - 1) < 0.004 && Math.abs(y1 + y0) < 0.01) break;
+        dist *= need;
+      }
+      this.base.pos.copy(this.camera.position);
+      this.base.look.set(0, ly, 0);
+    } else if (this.portrait && this.n > 3) {
       // телефон: всё кольцо целиком, тот же вид, что на компьютере, — по ширине экрана с небольшим полем
       const ro = this.living.ro + 0.3;
       const p = new THREE.Vector3();
@@ -377,9 +423,7 @@ export class GlassRing {
       this.base.pos.set(0, HT * 0.5 + dist * 0.22, dist);
       this.base.look.set(0, HT * 0.3, 0);
     } else {
-      // в арке на главной кадр строим как для экрана 1.4:1 — арка показывает его середину
-      const fa = this.hero ? Math.max(aspect, 1.4) : aspect;
-      let dist = Math.max(span / (t * fa) + this.R * 0.5, (HT * 1.35) / t);
+      let dist = Math.max(span / (t * aspect) + this.R * 0.5, (HT * 1.35) / t);
       // широкий экран: отодвигаем камеру, пока передний флакон не окажется выше подписи внизу
       const front = new THREE.Vector3();
       for (let k = 0; k < 40; k++) {
@@ -396,15 +440,17 @@ export class GlassRing {
     this.camera.position.copy(this.base.pos);
     this.camera.lookAt(this.base.look);
     this.camera.updateMatrixWorld();
-    this.ndc.set(0, 1);
-    this.ray.setFromCamera(this.ndc, this.camera);
-    const far = this.room.Rw;
-    const rd = this.ray.ray.direction;
-    const yTop = this.base.pos.y + (rd.y * (this.base.pos.z + far)) / Math.max(0.05, -rd.z);
-    // карниз с высеченной надписью — ниже шапки сайта (витрина) и ниже скругления арки (главная), над ним гладкая стена
-    this.room.fit(Math.min(far * 1.6, Math.max(far * 0.2, (yTop - this.living.yFloor) * (this.hero ? 0.8 : 0.78))));
-    const bd = this.base.pos.length();
-    this.room.setFog(bd + this.living.Rt, bd + far * 7);
+    if (this.room) {
+      this.ndc.set(0, 1);
+      this.ray.setFromCamera(this.ndc, this.camera);
+      const far = this.room.Rw;
+      const rd = this.ray.ray.direction;
+      const yTop = this.base.pos.y + (rd.y * (this.base.pos.z + far)) / Math.max(0.05, -rd.z);
+      // карниз с высеченной надписью — ниже шапки сайта, над ним гладкая стена
+      this.room.fit(Math.min(far * 1.6, Math.max(far * 0.2, (yTop - this.living.yFloor) * 0.78)));
+      const bd = this.base.pos.length();
+      this.room.setFog(bd + this.living.Rt, bd + far * 7);
+    }
 
     // крупный план: флакон слева от карточки (компьютер) или над ней (телефон)
     const bh = HT * this.S; // высота флакона на кольце
@@ -975,9 +1021,9 @@ export class GlassRing {
         lv.ripple(this.q.x, this.q.z, 0.3 + Math.random() * 0.3);
       }
     }
-    if (lv.fading || this.room.fading) moving = true;
+    if (lv.fading || this.room?.fading) moving = true;
     lv.update(dt, angVel, this.pace);
-    this.room.update(dt);
+    this.room?.update(dt);
     // в отражении только флаконы: стоят — отражение то же, не перерисовываем (ещё кадр после движения)
     if (moving || this.reflDirty) lv.renderReflection(this.renderer, this.camera);
     this.reflDirty = moving;
@@ -1000,7 +1046,7 @@ export class GlassRing {
     cv.removeEventListener("pointerleave", this.onLeave);
     this.bottles.forEach((x) => x.b.dispose());
     this.living.dispose();
-    this.room.dispose();
+    this.room?.dispose();
     this.hd.forEach((r) => r.tex?.dispose());
     this.offTheme();
     this.offCover();

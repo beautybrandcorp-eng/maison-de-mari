@@ -9,8 +9,8 @@ import { HeroStats } from "./hero-stats";
 
 /**
  * Первый экран главной — обычная страница бутика: слева слоган, что продаём и две кнопки,
- * справа арка-ниша (как в ротонде): внутри живой стол 3D-витрины — сам медленно вращается, его можно крутить рукой,
- * нажатие на флакон открывает его страницу; надпись внизу ведёт во всю витрину.
+ * справа — живой круглый стол 3D-витрины с флаконами прямо на фоне страницы (без рамки и стен): сам медленно вращается,
+ * его можно крутить рукой, нажатие на флакон открывает его страницу; кнопка под столом ведёт во всю витрину.
  */
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -109,43 +109,36 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
         <HeroStats count={count} brands={brands} delay={0.55} />
       </div>
 
-      {/* арка-ниша с кадром витрины */}
+      {/* круглый стол витрины — без рамки, прямо на фоне страницы; под ним кнопка во всю витрину */}
       <motion.div
         initial={{ opacity: 0, y: reduce ? 0 : 24, scale: reduce ? 1 : 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 1.1, ease: EASE, delay: 0.25 }}
-        className="mx-auto w-full max-w-[29rem] lg:max-w-[31rem]"
+        className="mx-auto flex w-full max-w-[36rem] flex-col items-center lg:max-w-none"
       >
-        <div className="group">
-          <div className="rounded-t-full bg-ink/[0.07] p-px shadow-[0_40px_70px_-45px_rgba(110,80,30,0.35)]">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-t-full bg-paper">
-              {/* кадр витрины — пока живая не загрузилась (и если WebGL нет); при смене сцены — новый файл с новым именем,
-                  иначе браузер на секунду покажет старый кадр из кэша */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`${BASE}/home/vitrina-arch-3.webp`}
-                alt=""
-                fetchPriority="high"
-                decoding="async"
-                className={`absolute inset-0 size-full object-cover transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
-              />
-              {/* живой стол: сам медленно вращается, его можно крутить мышью и пальцем, нажатие на флакон — страница аромата */}
-              <div ref={host} className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} />
-              <span aria-hidden className="pointer-events-none absolute inset-[9px] rounded-t-full ring-1 ring-white/50" />
-              <span className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
-                <Link
-                  href="/vitrina/"
-                  className="pointer-events-auto inline-flex min-h-10 items-center gap-2 rounded-full bg-card/90 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.22em] text-ink shadow-sm ring-1 ring-ink/10 backdrop-blur-md transition-colors hover:text-gold"
-                >
-                  Покрутите стол · вся витрина
-                  <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M4 12h15M14 7l5 5-5 5" />
-                  </svg>
-                </Link>
-              </span>
-            </div>
-          </div>
+        <div className="relative aspect-[16/10] w-full">
+          {/* кадр стола (прозрачный фон) — пока живой не загрузился (и если WebGL нет); при смене сцены — новый файл
+              с новым именем, иначе браузер на секунду покажет старый кадр из кэша */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`${BASE}/home/vitrina-stol.webp`}
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            className={`absolute inset-0 size-full object-contain transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
+          />
+          {/* живой стол: сам медленно вращается, его можно крутить мышью и пальцем, нажатие на флакон — страница аромата */}
+          <div ref={host} className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} />
         </div>
+        <Link
+          href="/vitrina/"
+          className="group mt-1 inline-flex min-h-12 items-center gap-3 rounded-full bg-card/80 px-8 text-[11px] font-medium uppercase tracking-[0.28em] text-ink shadow-sm ring-1 ring-ink/15 backdrop-blur-md transition-[box-shadow,color] duration-300 hover:text-gold hover:ring-gold/60"
+        >
+          Перейти в витрину
+          <svg aria-hidden viewBox="0 0 24 24" className="size-4 transition-transform duration-500 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 12h15M14 7l5 5-5 5" />
+          </svg>
+        </Link>
       </motion.div>
     </section>
   );
