@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { PerfumeShelf } from "@/components/ui/perfume-shelf";
 import { aromas, getAroma } from "@/data/aromas";
 import { JsonLd } from "@/components/ui/json-ld";
+import { SITE } from "@/lib/site";
 
-const SITE = "https://maison-de-mari.github.io";
+/** 225000 → «225 000 сум», как на витрине (форматтер корзины — клиентский, здесь сервер) */
+const sum = (n: number) => `${n.toLocaleString("ru-RU").replace(/\s/g, " ")} сум`;
 
 /** Своя страница у каждого аромата: та же витрина-полки, но окно аромата открыто сразу — этой ссылкой делятся */
 export function generateStaticParams() {
@@ -17,8 +19,15 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const a = getAroma(slug);
   if (!a) return {};
-  const title = `${a.brand} ${a.name} — Maison De Mari`;
-  const description = a.description.ru;
+  // в поиске люди пишут «бренд + название» и «распив / купить в Ташкенте» — это в начале заголовка и описания
+  const title = `${a.brand} ${a.name} — распив и флакон в Ташкенте · Maison De Mari`;
+  const from = a.ask || a.usd ? null : Math.min(...(a.variants ?? [{ label: "10 ml", price: a.price }]).map((v) => v.price));
+  const offer = from
+    ? `распив ${(a.variants ?? [{ label: "10 ml" }]).map((v) => v.label.replace(" ml", "")).join(" и ")} мл от ${sum(from)}`
+    : a.usd
+      ? `полный флакон под заказ`
+      : `цена по запросу`;
+  const description = `${a.brand} ${a.name} в Ташкенте: ${offer}, доставка по городу. ${a.description.ru}`;
   const image = PHOTO.has(slug) ? `/photos/${slug}.webp` : `/models/${slug}-front.webp`;
   return {
     title,

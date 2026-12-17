@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OG_IMAGE } from "@/lib/site";
 import { PerfumeCarousel } from "@/components/ui/perfume-carousel";
 import type { RingSpec } from "@/components/ui/glass-showcase/glass-ring";
 import { getAroma, type AromaWithImages } from "@/data/aromas";
@@ -14,6 +15,7 @@ import { PHOTO_BOTTLES } from "@/data/photo-bottles";
 export const metadata: Metadata = {
   title: "Витрина ароматов — Maison De Mari",
   description: "3D-витрина бутика: флаконы по кругу в гипсовой ротонде — покрутите стол и откройте любой аромат.",
+  alternates: { canonical: "/vitrina/" },
   openGraph: {
     title: "Витрина ароматов — Maison De Mari",
     description: "3D-витрина бутика: флаконы по кругу в гипсовой ротонде.",
@@ -21,6 +23,7 @@ export const metadata: Metadata = {
     siteName: "Maison De Mari",
     locale: "ru_RU",
     type: "website",
+    images: [OG_IMAGE],
   },
 };
 

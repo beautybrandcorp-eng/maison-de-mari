@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
 import { aromas } from "@/data/aromas";
+import { SITE } from "@/lib/site";
 
 export const dynamic = "force-static";
 
-const SITE = "https://maison-de-mari.github.io";
 
 /** карта сайта для Google и Яндекса: разделы и страница каждого аромата */
 export default function sitemap(): MetadataRoute.Sitemap {

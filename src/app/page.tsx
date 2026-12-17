@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { HomeHero } from "@/components/ui/home-hero";
 import { FamilyShelf } from "@/components/ui/family-shelf";
 import { BrandWall } from "@/components/ui/brand-wall";
@@ -9,6 +10,9 @@ import { aromas } from "@/data/aromas";
  * как заказать в три шага, бренды бутика и выбор по семейству ароматов.
  * 3D-витрина — отдельная страница /vitrina, все полки — /aromaty.
  */
+// заголовок и описание — из layout.tsx; здесь только главный адрес страницы для поисковиков
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
 const BRANDS = [...new Set(aromas.map((a) => a.brand))].sort((a, b) => a.localeCompare(b, "en"));
 
 const STEPS = [

@@ -1,6 +1,7 @@
 "use client";
 
 import { getAroma } from "@/data/aromas";
+import { SITE } from "@/lib/site";
 
 /**
  * Чек заказа. Хранится в самой ссылке (#…): QR-код на чеке открывает страницу /chek/,
@@ -59,7 +60,7 @@ export function decodeReceipt(hash: string): ReceiptData | null {
 
 /** Ссылка в QR-коде: работает и на GitHub Pages, и на своём домене */
 export function receiptUrl(r: ReceiptData) {
-  const origin = typeof window === "undefined" ? "https://maison-de-mari.github.io" : window.location.origin;
+  const origin = typeof window === "undefined" ? SITE : window.location.origin;
   return `${origin}${BASE}/chek/#${encodeReceipt(r)}`;
 }
 

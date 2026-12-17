@@ -10,6 +10,7 @@ import { SiteFooter } from "@/components/ui/site-footer";
 import { CartDrawer } from "@/components/ui/cart-drawer";
 import { OrderReceiptHost } from "@/components/ui/order-receipt";
 import { JsonLd } from "@/components/ui/json-ld";
+import { OG_IMAGE, SITE } from "@/lib/site";
 
 const jost = Jost({ subsets: ["latin", "cyrillic"], variable: "--font-jost", display: "swap" });
 // заголовки — классический Times (как PS Times на immersive-g.com): системный Times New Roman, а где его нет (Android) — Tinos
@@ -20,9 +21,11 @@ const script = Pinyon_Script({ subsets: ["latin"], weight: "400", variable: "--f
 
 export const metadata: Metadata = {
   // адрес сайта — для полных ссылок в превью (Telegram, WhatsApp)
-  metadataBase: new URL("https://maison-de-mari.github.io"),
-  title: "Maison De Mari — парфюмерный бутик в Ташкенте",
-  description: "Распив 5 и 10 мл и полные флаконы: Louis Vuitton, Creed, Tom Ford, MFK, Orto Parisi и другие.",
+  metadataBase: new URL(SITE),
+  // заголовок и описание в поиске Google и Яндекса: словами, которыми ищут
+  title: "Maison De Mari — парфюмерия и распив духов в Ташкенте",
+  description:
+    "Парфюмерный бутик в Ташкенте: распив духов 5 и 10 мл и полные флаконы под заказ — Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Доставка по Ташкенту.",
   openGraph: {
     title: "Maison De Mari — парфюмерный бутик в Ташкенте",
     description: "Распив 5 и 10 мл и полные флаконы. Любовь нельзя увидеть — её можно только почувствовать. Как аромат.",
@@ -30,7 +33,10 @@ export const metadata: Metadata = {
     siteName: "Maison De Mari",
     locale: "ru_RU",
     type: "website",
+    // превью ссылки — стол витрины с флаконами; страницы со своим openGraph добавляют её сами
+    images: [OG_IMAGE],
   },
+  twitter: { card: "summary_large_image", images: [OG_IMAGE.url] },
 };
 
 export const viewport: Viewport = {
@@ -52,10 +58,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             "@type": "Store",
             name: "Maison De Mari",
             description: "Парфюмерный бутик в Ташкенте: распив 5 и 10 мл и полные флаконы под заказ.",
-            url: "https://maison-de-mari.github.io/",
-            logo: "https://maison-de-mari.github.io/icon-512.png",
-            image: "https://maison-de-mari.github.io/icon-512.png",
+            url: `${SITE}/`,
+            logo: `${SITE}/icon-512.png`,
+            image: `${SITE}${OG_IMAGE.url}`,
             address: { "@type": "PostalAddress", addressLocality: "Ташкент", addressCountry: "UZ" },
+            areaServed: "Ташкент",
             sameAs: ["https://t.me/Maisondemari"],
           }}
         />

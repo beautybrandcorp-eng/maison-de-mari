@@ -159,6 +159,8 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
     if (window.location.pathname !== want) window.history.replaceState(window.history.state, "", want);
   }, [openId, initial]);
   const open = items.find((a) => a.slug === openId) ?? null;
+  // на странице аромата (/aromaty/<slug>) главный заголовок — название аромата, а не «Ароматы»: так его находят в поиске
+  const ownPage = initial !== null && openId === initial;
 
   useEffect(() => {
     if (!openId) return;
@@ -180,7 +182,7 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
       <LayoutGroup>
         <div className="mx-auto w-full max-w-[1100px] px-4 pt-20 pb-16 sm:px-6">
           {/* полки — своя страница (/aromaty), поэтому главный заголовок страницы; «Витрина» — это 3D-страница /vitrina */}
-          <SectionHead as="h1" id="shelf-title" eyebrow="Полки по настроению" title="Ароматы" className="mb-14" />
+          <SectionHead as={ownPage ? "h2" : "h1"} id="shelf-title" eyebrow="Полки по настроению" title="Ароматы" className="mb-14" />
 
           {MOODS.map((mood) => {
             const list = items.filter((a) => MOOD_OF[a.slug] === mood);
@@ -254,7 +256,7 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
           })}
         </div>
 
-        <AnimatePresence>{open && <AromaPage key={open.slug} a={open} onClose={() => setOpenId(null)} />}</AnimatePresence>
+        <AnimatePresence>{open && <AromaPage key={open.slug} a={open} main={ownPage} onClose={() => setOpenId(null)} />}</AnimatePresence>
       </LayoutGroup>
     </section>
   );
@@ -386,7 +388,7 @@ function ShareButton({ a }: { a: AromaWithImages }) {
   );
 }
 
-function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => void }) {
+function AromaPage({ a: base, main, onClose }: { a: AromaWithImages; main: boolean; onClose: () => void }) {
   // цены и наличие — с правками из админки
   const a = useLiveAroma(base);
   const reduce = useReducedMotion();
@@ -564,7 +566,7 @@ function AromaPage({ a: base, onClose }: { a: AromaWithImages; onClose: () => vo
             {/* в избранное — страница /izbrannoe */}
             <FavHeart slug={a.slug} name={`${a.brand} ${a.name}`} className="-my-3" />
           </motion.div>
-          <RevealText as="h2" text={a.name} inView={false} ink inkTime={3} delay={0.3} className="mt-3 font-serif text-[clamp(2.4rem,4.6vw,3.6rem)] font-normal leading-[1.02] tracking-[-0.01em]" />
+          <RevealText as={main ? "h1" : "h2"} text={a.name} inView={false} ink inkTime={3} delay={0.3} className="mt-3 font-serif text-[clamp(2.4rem,4.6vw,3.6rem)] font-normal leading-[1.02] tracking-[-0.01em]" />
           {(d?.conc || d) && (
             <motion.p variants={pageItem} className="mt-2 font-serif text-[17px] italic text-soft">
               {[d?.conc, d?.family.ru].filter(Boolean).join(" · ")}
