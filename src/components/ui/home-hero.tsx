@@ -122,17 +122,19 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
         >
           <div className="flex flex-col items-center lg:absolute lg:inset-y-0 lg:-left-16 lg:right-[max(-15rem,min(0px,(1280px_-_100vw)/2))]">
             <div className="relative aspect-[16/10] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
-              {/* кадр стола (прозрачный фон) — пока живой не загрузился (и если WebGL нет): на компьютере свой кадр
-                  (камера выше, кадр почти квадратный), на телефоне свой; при смене сцены — новые файлы с новым именем,
-                  иначе браузер на секунду покажет старый кадр из кэша */}
+              {/* кадр стола (прозрачный фон) — пока живой не загрузился (и если WebGL нет). На компьютере ширина области
+                  стола разная (611–851 px), а живой стол всегда во всю ширину и ниже середины: поэтому кадр обрезан ровно
+                  по рамке, в которую камера вписывает стол, и стоит так же — во всю ширину, запас по высоте 80% сверху
+                  и 20% снизу; живой стол появляется на месте кадра того же размера. На телефоне область одной формы (16:10),
+                  там кадр целиком. При смене сцены — новые файлы с новым именем, иначе браузер покажет старый кадр из кэша */}
               <picture>
-                <source media="(min-width: 1024px)" srcSet={`${BASE}/home/vitrina-stol-3.webp`} />
+                <source media="(min-width: 1024px)" srcSet={`${BASE}/home/vitrina-stol-4.webp`} />
                 <img
                   src={`${BASE}/home/vitrina-stol-3m.webp`}
                   alt=""
                   fetchPriority="high"
                   decoding="async"
-                  className={`absolute inset-0 size-full object-contain transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
+                  className={`absolute inset-0 size-full object-contain transition-opacity duration-1000 lg:object-[50%_80%] ${ready ? "opacity-0" : "opacity-100"}`}
                 />
               </picture>
               {/* живой стол: сам медленно вращается, его можно крутить мышью и пальцем, нажатие на флакон — страница аромата */}
