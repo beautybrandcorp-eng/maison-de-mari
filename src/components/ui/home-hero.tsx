@@ -113,22 +113,22 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
 
         {/* круглый стол витрины — без рамки, прямо на фоне страницы; под ним кнопка во всю витрину.
             На компьютере стол заполняет всю правую часть экрана: по высоте — весь первый экран, по ширине — колонку,
-            половину промежутка слева и поле справа до края окна (на очень широком экране — не дальше 20rem) */}
+            весь промежуток слева (до текста) и поле справа, но не до самого края окна: не дальше 15rem за колонку */}
         <motion.div
           initial={{ opacity: 0, y: reduce ? 0 : 24, scale: reduce ? 1 : 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 1.1, ease: EASE, delay: 0.25 }}
           className="mx-auto w-full max-w-[36rem] lg:relative lg:max-w-none lg:self-stretch"
         >
-          <div className="flex flex-col items-center lg:absolute lg:inset-y-0 lg:-left-8 lg:right-[calc(max(-20rem,min(0px,(1280px_-_100vw)/2))_-_1rem)]">
+          <div className="flex flex-col items-center lg:absolute lg:inset-y-0 lg:-left-16 lg:right-[max(-15rem,min(0px,(1280px_-_100vw)/2))]">
             <div className="relative aspect-[16/10] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
               {/* кадр стола (прозрачный фон) — пока живой не загрузился (и если WebGL нет): на компьютере свой кадр
                   (камера выше, кадр почти квадратный), на телефоне свой; при смене сцены — новые файлы с новым именем,
                   иначе браузер на секунду покажет старый кадр из кэша */}
               <picture>
-                <source media="(min-width: 1024px)" srcSet={`${BASE}/home/vitrina-stol-2.webp`} />
+                <source media="(min-width: 1024px)" srcSet={`${BASE}/home/vitrina-stol-3.webp`} />
                 <img
-                  src={`${BASE}/home/vitrina-stol-2m.webp`}
+                  src={`${BASE}/home/vitrina-stol-3m.webp`}
                   alt=""
                   fetchPriority="high"
                   decoding="async"

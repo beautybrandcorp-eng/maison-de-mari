@@ -173,7 +173,7 @@ export class GlassRing {
     this.n = specs.length;
     this.slots = Math.max(3, this.n);
     // на главной стол виден целиком и мелко — флаконы на нём крупнее, чтобы читались этикетки
-    this.S = this.n > 3 ? (hero ? 0.86 : 0.68) : 1;
+    this.S = this.n > 3 ? (hero ? 0.76 : 0.68) : 1;
     this.step = (Math.PI * 2) / this.slots;
     const touch = (this.touch = window.matchMedia("(pointer: coarse)").matches);
     this.alive = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
