@@ -73,73 +73,83 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
   });
 
   return (
-    <section className="relative mx-auto grid max-w-[1280px] items-center gap-12 px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:min-h-[100svh] lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pt-28 lg:pb-20">
-      <div className="text-center lg:text-left">
-        <motion.p {...rise(0)} className="text-[11px] font-medium uppercase tracking-[0.32em] text-soft">
-          Парфюмерный бутик · Ташкент
-        </motion.p>
-        <motion.h1 {...rise(1)} className="mt-6 font-serif text-[clamp(2.4rem,5.4vw,4.4rem)] font-light leading-[1.04] text-ink text-balance">
-          Любовь нельзя увидеть — её можно только почувствовать. <em className="text-gold">Как аромат.</em>
-        </motion.h1>
-        <motion.p {...rise(2)} className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-soft lg:mx-0">
-          Распив 5 и 10 мл и полные флаконы: Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Заказы — в Telegram.
-        </motion.p>
+    // стол на компьютере выходит за колонку вправо, до края окна — лишнее по ширине обрезаем, без горизонтальной прокрутки
+    <div className="overflow-x-clip">
+      <section className="relative mx-auto grid max-w-[1280px] items-center gap-12 px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:min-h-[100svh] lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pt-28 lg:pb-20">
+        <div className="text-center lg:text-left">
+          <motion.p {...rise(0)} className="text-[11px] font-medium uppercase tracking-[0.32em] text-soft">
+            Парфюмерный бутик · Ташкент
+          </motion.p>
+          <motion.h1 {...rise(1)} className="mt-6 font-serif text-[clamp(2.4rem,5.4vw,4.4rem)] font-light leading-[1.04] text-ink text-balance">
+            Любовь нельзя увидеть — её можно только почувствовать. <em className="text-gold">Как аромат.</em>
+          </motion.h1>
+          <motion.p {...rise(2)} className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-soft lg:mx-0">
+            Распив 5 и 10 мл и полные флаконы: Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Заказы — в Telegram.
+          </motion.p>
 
-        <motion.div {...rise(3)} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-          <Link
-            href="/vitrina/"
-            className="group relative inline-flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink sm:w-auto"
-          >
-            {/* золотой блик изредка пробегает по кнопке; при наведении она заливается золотом снизу */}
-            <span aria-hidden className="mdm-sheen pointer-events-none absolute inset-0" />
-            <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
-            <span className="relative">Войти в витрину</span>
-            <svg aria-hidden viewBox="0 0 24 24" className="relative size-4 transition-transform duration-500 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 12h15M14 7l5 5-5 5" />
-            </svg>
-          </Link>
-          <Link
-            href="/aromaty/"
-            className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-card/70 px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-ink ring-1 ring-ink/20 backdrop-blur-sm transition-[box-shadow,color] duration-300 hover:text-gold hover:ring-gold/60 sm:w-auto"
-          >
-            Все ароматы
-          </Link>
-        </motion.div>
+          <motion.div {...rise(3)} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <Link
+              href="/vitrina/"
+              className="group relative inline-flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink sm:w-auto"
+            >
+              {/* золотой блик изредка пробегает по кнопке; при наведении она заливается золотом снизу */}
+              <span aria-hidden className="mdm-sheen pointer-events-none absolute inset-0" />
+              <span aria-hidden className="absolute inset-0 translate-y-full bg-[linear-gradient(180deg,#d4b072,#a57d3c)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-y-0" />
+              <span className="relative">Войти в витрину</span>
+              <svg aria-hidden viewBox="0 0 24 24" className="relative size-4 transition-transform duration-500 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 12h15M14 7l5 5-5 5" />
+              </svg>
+            </Link>
+            <Link
+              href="/aromaty/"
+              className="inline-flex h-[52px] w-full items-center justify-center rounded-full bg-card/70 px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-ink ring-1 ring-ink/20 backdrop-blur-sm transition-[box-shadow,color] duration-300 hover:text-gold hover:ring-gold/60 sm:w-auto"
+            >
+              Все ароматы
+            </Link>
+          </motion.div>
 
-        <HeroStats count={count} brands={brands} delay={0.55} />
-      </div>
-
-      {/* круглый стол витрины — без рамки, прямо на фоне страницы; под ним кнопка во всю витрину */}
-      <motion.div
-        initial={{ opacity: 0, y: reduce ? 0 : 24, scale: reduce ? 1 : 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 1.1, ease: EASE, delay: 0.25 }}
-        className="mx-auto flex w-full max-w-[36rem] flex-col items-center lg:max-w-none"
-      >
-        <div className="relative aspect-[16/10] w-full">
-          {/* кадр стола (прозрачный фон) — пока живой не загрузился (и если WebGL нет); при смене сцены — новый файл
-              с новым именем, иначе браузер на секунду покажет старый кадр из кэша */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={`${BASE}/home/vitrina-stol.webp`}
-            alt=""
-            fetchPriority="high"
-            decoding="async"
-            className={`absolute inset-0 size-full object-contain transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
-          />
-          {/* живой стол: сам медленно вращается, его можно крутить мышью и пальцем, нажатие на флакон — страница аромата */}
-          <div ref={host} className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} />
+          <HeroStats count={count} brands={brands} delay={0.55} />
         </div>
-        <Link
-          href="/vitrina/"
-          className="group mt-1 inline-flex min-h-12 items-center gap-3 rounded-full bg-card/80 px-8 text-[11px] font-medium uppercase tracking-[0.28em] text-ink shadow-sm ring-1 ring-ink/15 backdrop-blur-md transition-[box-shadow,color] duration-300 hover:text-gold hover:ring-gold/60"
+
+        {/* круглый стол витрины — без рамки, прямо на фоне страницы; под ним кнопка во всю витрину.
+            На компьютере стол заполняет всю правую часть экрана: по высоте — весь первый экран, по ширине — колонку,
+            половину промежутка слева и поле справа до края окна (на очень широком экране — не дальше 20rem) */}
+        <motion.div
+          initial={{ opacity: 0, y: reduce ? 0 : 24, scale: reduce ? 1 : 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 1.1, ease: EASE, delay: 0.25 }}
+          className="mx-auto w-full max-w-[36rem] lg:relative lg:max-w-none lg:self-stretch"
         >
-          Перейти в витрину
-          <svg aria-hidden viewBox="0 0 24 24" className="size-4 transition-transform duration-500 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 12h15M14 7l5 5-5 5" />
-          </svg>
-        </Link>
-      </motion.div>
-    </section>
+          <div className="flex flex-col items-center lg:absolute lg:inset-y-0 lg:-left-8 lg:right-[calc(max(-20rem,min(0px,(1280px_-_100vw)/2))_-_1rem)]">
+            <div className="relative aspect-[16/10] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
+              {/* кадр стола (прозрачный фон) — пока живой не загрузился (и если WebGL нет): на компьютере свой кадр
+                  (камера выше, кадр почти квадратный), на телефоне свой; при смене сцены — новые файлы с новым именем,
+                  иначе браузер на секунду покажет старый кадр из кэша */}
+              <picture>
+                <source media="(min-width: 1024px)" srcSet={`${BASE}/home/vitrina-stol-2.webp`} />
+                <img
+                  src={`${BASE}/home/vitrina-stol-2m.webp`}
+                  alt=""
+                  fetchPriority="high"
+                  decoding="async"
+                  className={`absolute inset-0 size-full object-contain transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}
+                />
+              </picture>
+              {/* живой стол: сам медленно вращается, его можно крутить мышью и пальцем, нажатие на флакон — страница аромата */}
+              <div ref={host} className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`} />
+            </div>
+            <Link
+              href="/vitrina/"
+              className="group mt-1 inline-flex min-h-12 items-center gap-3 rounded-full bg-card/80 px-8 text-[11px] font-medium uppercase tracking-[0.28em] text-ink shadow-sm ring-1 ring-ink/15 backdrop-blur-md transition-[box-shadow,color] duration-300 hover:text-gold hover:ring-gold/60"
+            >
+              Перейти в витрину
+              <svg aria-hidden viewBox="0 0 24 24" className="size-4 transition-transform duration-500 group-hover:translate-x-1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 12h15M14 7l5 5-5 5" />
+              </svg>
+            </Link>
+          </div>
+        </motion.div>
+      </section>
+    </div>
   );
 }

@@ -211,7 +211,8 @@ export class GlassRing {
       this.force = true;
       this.loop();
     };
-    this.living = new TurnTable({ R: this.R, half: dh + Math.max(0.75, HT * this.S * 0.22), bh: HT * this.S, n: this.n, base: this.root, aniso, onLoad: wake });
+    // на главной тень стола теснее (ореол вокруг не съедает место в кадре — стол крупнее)
+    this.living = new TurnTable({ R: this.R, half: dh + Math.max(0.75, HT * this.S * 0.22), bh: HT * this.S, n: this.n, base: this.root, aniso, onLoad: wake, shadow: hero ? 2.15 : 2.5 });
     this.scene.add(this.living.group);
     // медальон пола: внутреннее кольцо — сразу за цоколем стола, точно вокруг его оси
     const Rm = (this.living.Rt * 1.1) / MEDAL_RING;
@@ -364,7 +365,8 @@ export class GlassRing {
       // главная: весь круглый стол целиком (без зала), чуть сверху — чтобы читался круг;
       // по ширине — стол с флаконами и мягкая тень на полу, по высоте — от тени до верха дальних флаконов
       const lv = this.living;
-      const el = THREE.MathUtils.degToRad(26);
+      // угол камеры — по форме кадра: в высоком кадре смотрим выше, круг стола занимает и высоту, а не только ширину
+      const el = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(26 + (1.5 - aspect) * 20, 22, 36));
       const top = HT * this.S * 1.04;
       const p = new THREE.Vector3();
       let dist = (lv.Rt * 2.2) / t;
@@ -383,10 +385,10 @@ export class GlassRing {
           // [радиус, высота, предел по краю кадра]: верх флаконов, край столешницы, цоколь — с полем;
           // мягкая тень на полу — целиком, до самого края (обрезанная краем холста, она видна прямоугольником)
           for (const [r, y, m] of [
-            [this.R, top, 0.92],
-            [lv.Rt, 0, 0.92],
-            [lv.Rt, lv.yFloor, 0.92],
-            [lv.Rt * 1.25, lv.yFloor, 1],
+            [this.R, top, 0.95],
+            [lv.Rt, 0, 0.95],
+            [lv.Rt, lv.yFloor, 0.95],
+            [lv.Rs * 0.97, lv.yFloor, 1],
           ]) {
             p.set(sx * r, y, cz * r).project(this.camera);
             wx = Math.max(wx, Math.abs(p.x) / m);
@@ -395,9 +397,11 @@ export class GlassRing {
           }
         }
         const need = Math.max(wx, (y1 - y0) / 2);
-        // середину по высоте — в центр кадра
-        ly += ((y1 + y0) / 2) * dist * t * 0.9;
-        if (Math.abs(need - 1) < 0.004 && Math.abs(y1 + y0) < 0.01) break;
+        // по высоте: если остаётся запас — стол ближе к низу кадра (к кнопке под ним), иначе посередине
+        const want = -Math.max(0, 1 - (y1 - y0) / 2) * 0.6;
+        const off = (y1 + y0) / 2 - want;
+        ly += off * dist * t * 0.9;
+        if (Math.abs(need - 1) < 0.004 && Math.abs(off) < 0.005) break;
         dist *= need;
       }
       this.base.pos.copy(this.camera.position);

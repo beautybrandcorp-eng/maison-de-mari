@@ -35,6 +35,8 @@ export class TurnTable {
   /** край столешницы и пол (низ цоколя) — по ним строится зал */
   readonly Rt: number;
   readonly yFloor: number;
+  /** радиус мягкой тени стола на полу (за ним тень полностью сходит на нет) */
+  readonly Rs: number;
   time = 0;
   readonly u = 0;
   readonly sigma = Math.PI;
@@ -55,7 +57,8 @@ export class TurnTable {
   private o = new THREE.Object3D();
   private pal = { t: 1, from: [] as THREE.Color[], to: [] as THREE.Color[] };
 
-  constructor(opts: { R: number; half: number; bh: number; n: number; base: string; aniso: number; onLoad: () => void }) {
+  /** shadow — ширина тени на полу в радиусах цоколя (2.5 — просторный ореол; на главной теснее, чтобы стол был крупнее) */
+  constructor(opts: { R: number; half: number; bh: number; n: number; base: string; aniso: number; onLoad: () => void; shadow?: number }) {
     const { R, half, bh, n } = opts;
     this.rho = R;
     this.ri = R - half;
@@ -156,7 +159,9 @@ export class TurnTable {
     const sh = mesh(new THREE.PlaneGeometry(1, 1), this.shadow, this.group, -1);
     sh.rotation.x = -Math.PI / 2;
     sh.position.y = yFloor + 0.01;
-    sh.scale.set((Rb + 0.13) * 2.5, (Rb + 0.13) * 2.5, 1);
+    const ss = (Rb + 0.13) * (opts.shadow ?? 2.5);
+    sh.scale.set(ss, ss, 1);
+    this.Rs = ss / 2;
 
     // подставки под флаконы: гипсовая шайба (единичная, масштаб на флакон), валик по кромке, тень на столе
     const prof = [
