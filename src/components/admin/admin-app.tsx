@@ -9,6 +9,7 @@ import { currentSession, forgotPassword, isAdmin, myName, signIn, signOut, supab
 import { Account } from "./account";
 import { AddAroma } from "./add-aroma";
 import { AromasAdmin } from "./aromas-admin";
+import { AromasArchive } from "./archive";
 import { Analytics, BarList, Big, DailyColumns, dashboardData, type Names } from "./analytics";
 import {
   ORDER_STATUS,
@@ -38,7 +39,7 @@ import { Avatar, MeContext, STAFF, StaffBadge, checkOfflinePassword, staffByLogi
  * пока ключи базы не заданы при сборке — открывается демо с примерными данными (ничего не сохраняется).
  */
 
-type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "aromas" | "add" | "news" | "account";
+type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "aromas" | "add" | "archive" | "news" | "account";
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Дашборд", icon: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" },
   { id: "analytics", label: "Аналитика", icon: "M4 20V10m6 10V4m6 16v-7m4 7H3" },
@@ -47,6 +48,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "reviews", label: "Отзывы", icon: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9L12 3.5Z" },
   { id: "aromas", label: "Ароматы", icon: "M10 3h4v3h-4zM8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3Z" },
   { id: "add", label: "Добавить аромат", icon: "M12 5v14M5 12h14" },
+  { id: "archive", label: "Архив", icon: "M3.5 5h17v4h-17zM5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" },
   { id: "news", label: "Уведомления", icon: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Zm4 4.5a2 2 0 0 0 4 0" },
   { id: "account", label: "Мой аккаунт", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.5 8.5a7.5 7.5 0 0 1 15 0" },
 ];
@@ -532,12 +534,14 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
             <Reviews reviews={reviews} names={names} rows={rows} loading={loading} onModerate={moderate} />
           ) : tab === "add" ? (
             <AddAroma api={api} rows={rows} onSaved={changed} />
+          ) : tab === "archive" ? (
+            <AromasArchive api={api} rows={rows} onChange={changed} onBack={() => go("aromas")} />
           ) : tab === "news" ? (
             <NewsAdmin api={api} news={news} onChange={changed} />
           ) : tab === "account" ? (
             <Account api={api} owner={owner} requests={pwRequests} onRequests={setPwRequests} />
           ) : (
-            <AromasAdmin api={api} rows={rows} onAdd={() => go("add")} onChange={changed} />
+            <AromasAdmin api={api} rows={rows} onAdd={() => go("add")} onArchive={() => go("archive")} onChange={changed} />
           )}
         </div>
       </main>

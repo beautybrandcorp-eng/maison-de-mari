@@ -259,7 +259,16 @@ export function demoApi(me: string): Api {
     saveAroma: async (row) => {
       const cur = rows.find((x) => x.slug === row.slug);
       const base: AromaRowEx = { slug: row.slug, extra: false, brand: null, name: null, description: null, image: null, variants: null, bottle: null, sold_out: false, published: true, created_at: new Date().toISOString(), created_by: me || null };
-      rows = [{ ...base, ...cur, ...row, ...stamp() }, ...rows.filter((x) => x.slug !== row.slug)];
+      // как триггер в базе: время и автор удаления в архив ставятся сами, срок не сдвигается
+      const del =
+        row.deleted_at === undefined
+          ? {}
+          : row.deleted_at === null
+            ? { deleted_at: null, deleted_by: null }
+            : cur?.deleted_at
+              ? { deleted_at: cur.deleted_at, deleted_by: cur.deleted_by }
+              : { deleted_at: new Date().toISOString(), deleted_by: me || null };
+      rows = [{ ...base, ...cur, ...row, ...del, ...stamp() }, ...rows.filter((x) => x.slug !== row.slug)];
     },
     deleteAroma: async (slug) => {
       rows = rows.filter((x) => x.slug !== slug);

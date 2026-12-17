@@ -24,6 +24,10 @@ export type AromaRow = {
   published: boolean;
   updated_by?: string | null;
   updated_at?: string | null;
+  /** удалён в архив админки (30 дней), кто удалил; gone — удалён навсегда */
+  deleted_at?: string | null;
+  deleted_by?: string | null;
+  gone?: boolean;
 };
 export type NewsRow = {
   id: string;
@@ -41,7 +45,7 @@ export type NewsRow = {
 export type LiveAroma = AromaWithImages & { soldOut?: boolean; photo?: string; extra?: boolean };
 
 type Remote = { aromas: AromaRow[]; news: NewsRow[] };
-const CACHE = "mdm-live";
+const CACHE = "mdm-live-2";
 const TTL = 5 * 60_000;
 let data: Remote | null = null;
 let started = false;
@@ -62,9 +66,12 @@ function load() {
   } catch {
     /* нет кэша — грузим */
   }
+  // не дольше 8 секунд (старые Safari не знают AbortSignal.timeout — там без ограничения)
+  const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(8000) : undefined;
   Promise.all([
-    rest<AromaRow[]>("mdm_aromas?select=*&published=eq.true"),
-    rest<NewsRow[]>("mdm_news?select=*&published=eq.true&order=created_at.desc&limit=30"),
+    // правки ароматов из кода приходят все (и «скрыт», и «удалён» — чтобы их не показывать), новые — только опубликованные
+    rest<AromaRow[]>("mdm_aromas?select=*", { signal }),
+    rest<NewsRow[]>("mdm_news?select=*&published=eq.true&order=created_at.desc&limit=30", { signal }),
   ])
     .then(([a, n]) => {
       data = { aromas: a ?? [], news: n ?? [] };
@@ -76,7 +83,9 @@ function load() {
       subs.forEach((f) => f());
     })
     .catch(() => {
-      /* база недоступна — остаёмся на данных из кода */
+      // база недоступна — остаёмся на данных из кода (пустой ответ: витрины не ждут его бесконечно)
+      data = { aromas: [], news: [] };
+      subs.forEach((f) => f());
     });
 }
 
@@ -102,6 +111,20 @@ function useRemote(): Remote | null {
     () => data,
     () => null,
   );
+}
+
+/** аромат убран с сайта в админке: скрыт, удалён в архив или удалён навсегда */
+const off = (o: AromaRow) => !o.published || !!o.deleted_at || !!o.gone;
+
+/** slug ароматов, которые на сайте не показываем (скрыты или удалены в админке) */
+export function useHidden(): Set<string> {
+  const r = useRemote();
+  return useMemo(() => new Set((r?.aromas ?? []).filter(off).map((o) => o.slug)), [r]);
+}
+
+/** данные из админки уже пришли (или базы нет) — можно честно сказать «аромат не найден» */
+export function useLiveLoaded(): boolean {
+  return useRemote() !== null || !supabaseEnabled;
 }
 
 export function applyRow(a: AromaWithImages, o?: AromaRow): LiveAroma {
@@ -148,14 +171,14 @@ export function useLiveAroma<T extends AromaWithImages>(a: T): T & LiveAroma {
   }, [r, a]);
 }
 
-/** все ароматы: из кода (с правками) и новые из админки — для поиска и избранного */
+/** все ароматы на сайте: из кода (с правками) и новые из админки, без скрытых и удалённых — для поиска и избранного */
 export function useAllAromas(): LiveAroma[] {
   const r = useRemote();
   return useMemo(() => {
     const by = new Map((r?.aromas ?? []).map((x) => [x.slug, x]));
-    const base = aromas.map((a) => applyRow(a, by.get(a.slug)));
+    const base = aromas.filter((a) => !(by.has(a.slug) && off(by.get(a.slug)!))).map((a) => applyRow(a, by.get(a.slug)));
     const known = new Set(aromas.map((a) => a.slug));
-    const extra = (r?.aromas ?? []).filter((x) => x.extra && !known.has(x.slug)).map(rowToAroma);
+    const extra = (r?.aromas ?? []).filter((x) => x.extra && !known.has(x.slug) && !off(x)).map(rowToAroma);
     return [...extra, ...base];
   }, [r]);
 }

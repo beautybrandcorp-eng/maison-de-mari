@@ -1,10 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { aromas as ALL, minSum, minUsd, type AromaWithImages } from "@/data/aromas";
-import { track, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
+import { track, useHidden, useLiveAroma, useLiveLoaded, useLiveMap, type LiveAroma } from "@/lib/live";
 import { DETAILS, NOTE, type Note } from "@/data/notes";
 import { cart, sum, useCart } from "@/lib/cart";
 import { bottleIsOption, buyOptions } from "@/lib/buy";
@@ -36,8 +36,8 @@ const priceFrom = (a: AromaWithImages) =>
 const notes = (list: Note[]) => list.map((n) => NOTE[n][0]).join(" · ");
 
 export function PerfumeCarousel({
-  items = ALL,
-  glass,
+  items: allItems = ALL,
+  glass: allGlass,
   children,
 }: {
   items?: AromaWithImages[];
@@ -45,6 +45,15 @@ export function PerfumeCarousel({
   glass?: RingSpec[];
   children?: React.ReactNode;
 }) {
+  // скрытые и удалённые в админке ароматы убираем с витрины вместе с их флаконами
+  const off = useHidden();
+  const loaded = useLiveLoaded();
+  const offKey = allItems.filter((a) => off.has(a.slug)).map((a) => a.slug).join();
+  const [items, glass] = useMemo(() => {
+    const gone = new Set(offKey ? offKey.split(",") : []);
+    const keep = allItems.map((a) => !gone.has(a.slug));
+    return [allItems.filter((_, i) => keep[i]), allGlass?.filter((_, i) => keep[i])] as const;
+  }, [allItems, allGlass, offKey]);
   const host = useRef<HTMLDivElement>(null);
   const live = useLiveMap();
   const price = (a: AromaWithImages) => {
@@ -120,7 +129,8 @@ export function PerfumeCarousel({
 
   useEffect(() => {
     const el = host.current;
-    if (!el || !tierRef.current || !glass) return;
+    // стол собираем, когда правки из админки уже пришли — иначе пришлось бы пересобирать его без скрытых флаконов
+    if (!el || !tierRef.current || !glass || !loaded) return;
     const g = new GlassRing(
       el,
       glass,
@@ -133,7 +143,7 @@ export function PerfumeCarousel({
       g.dispose();
       ring.current = null;
     };
-  }, [glass, pick, close, known, onFront]);
+  }, [glass, pick, close, known, onFront, loaded]);
   // режим сменился (кадры не успевали) — витрина просто рисует легче
   useEffect(() => {
     if (tier) ring.current?.setLite(tier === "lite");

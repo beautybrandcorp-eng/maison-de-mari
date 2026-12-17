@@ -95,7 +95,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
   const slug = edit ? edit.slug : slugify(`${brand} ${name}`);
   const taken = !edit && (aromas.some((a) => a.slug === slug) || rows.some((r) => r.slug === slug));
   const photoLocked = !!edit?.isCatalog; // фото ароматов сайта стоят в 3D-витрине и на полках — меняются в коде
-  const mine = rows.filter((r) => r.extra);
+  // в архиве и удалённые навсегда здесь не показываем — они в разделе «Архив»
+  const mine = rows.filter((r) => r.extra && !r.deleted_at && !r.gone);
 
   useEffect(() => () => void (photo?.file && URL.revokeObjectURL(photo.url)), [photo]);
 
@@ -140,7 +141,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
         variants: mode === "sum" ? priced.map((v) => ({ label: v.label.trim(), price: num(v.price) })) : null,
         bottle: bottle.trim() || null,
         sold_out: soldOut,
-        published: true,
+        // новый аромат сразу на сайте; при правке «скрыт / показан» не трогаем — правка скрытого не показывает его
+        ...(edit ? {} : { published: true }),
       };
       await api.saveAroma(row);
       setState("saved");
@@ -169,8 +171,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
   async function patch(r: AromaRowEx, change: { published: boolean } | "delete") {
     try {
       if (change === "delete") {
-        if (!confirm(`Удалить «${r.brand} ${r.name}» с сайта?`)) return;
-        await api.deleteAroma(r.slug);
+        if (!confirm(`Удалить «${r.brand} ${r.name}»?\n\nОн сразу исчезнет с сайта и 30 дней пролежит в разделе «Архив» — оттуда его можно вернуть.`)) return;
+        await api.saveAroma({ slug: r.slug, extra: true, deleted_at: new Date().toISOString() });
       } else await api.saveAroma({ slug: r.slug, ...change });
       onSaved();
     } catch {
@@ -182,7 +184,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     if (!edit) return;
     setState("saving");
     try {
-      await api.deleteAroma(edit.slug);
+      // правки убираем, а «скрыт» и наличие в архиве не трогаем: скрытый аромат после сброса остаётся скрытым
+      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, description: null, image: null, variants: null, bottle: null, sold_out: false });
       onSaved();
       edit.onDone();
     } catch {

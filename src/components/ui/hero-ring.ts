@@ -12,8 +12,14 @@ const RING: RingSpec[] = [
   ...FIRST.flatMap((slug) => PHOTO_BOTTLES.filter((p) => p.slug === slug).map((photo) => ({ photo }))),
   ...PHOTO_BOTTLES.filter((p) => !FIRST.includes(p.slug)).map((photo) => ({ photo })),
 ];
-export const RING_SLUGS = RING.map((s) => ("photo" in s ? s.photo.slug : s.slug));
+const slugOf = (s: RingSpec) => ("photo" in s ? s.photo.slug : s.slug);
 
-export function mountHeroRing(host: HTMLElement, ev: GlassRingEvents, base: string, lite: boolean) {
-  return new GlassRing(host, RING, ev, base, lite, true);
+/** флаконы стола без скрытых и удалённых в админке; slugs[i] — аромат i-го флакона (для перехода на его страницу) */
+export function heroRing(hidden: ReadonlySet<string>) {
+  const ring = RING.filter((s) => !hidden.has(slugOf(s)));
+  return { ring, slugs: ring.map(slugOf) };
+}
+
+export function mountHeroRing(host: HTMLElement, ring: RingSpec[], ev: GlassRingEvents, base: string, lite: boolean) {
+  return new GlassRing(host, ring, ev, base, lite, true);
 }

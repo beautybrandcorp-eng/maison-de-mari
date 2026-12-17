@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useHidden } from "@/lib/live";
 import { aromas, type AromaWithImages } from "@/data/aromas";
 import { AromaCard, plural } from "./aroma-card";
 import { SectionHead } from "./section-head";
@@ -91,7 +92,10 @@ export function BrandWall() {
   const [sel, setSel] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
-  const brand = BRANDS.find((b) => b.name === sel);
+  // скрытые и удалённые в админке ароматы у бренда не показываем
+  const off = useHidden();
+  const found = BRANDS.find((b) => b.name === sel);
+  const brand = found && { ...found, items: found.items.filter((a) => !off.has(a.slug)) };
   // свернуть / раскрыть стену: open — раскрыта, settled — раскрытие доехало (тогда тени и подъём плиток не обрезаются)
   const [open, setOpen] = useState(false);
   const [settled, setSettled] = useState(false);

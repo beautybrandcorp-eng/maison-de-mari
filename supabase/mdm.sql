@@ -142,9 +142,15 @@ create table if not exists public.mdm_aromas (
   updated_at  timestamptz
 );
 alter table public.mdm_aromas enable row level security;
+-- архив (подробнее ниже): удалённый аромат 30 дней лежит в архиве админки, потом удаляется навсегда
+alter table public.mdm_aromas add column if not exists deleted_at timestamptz;  -- когда удалили (ставит база)
+alter table public.mdm_aromas add column if not exists deleted_by text;         -- кто удалил
+alter table public.mdm_aromas add column if not exists gone boolean not null default false; -- аромат из кода удалён навсегда
+-- сайт видит все правки ароматов из кода — в том числе «скрыт» и «удалён», чтобы их не показывать;
+-- новые ароматы из админки — только опубликованные и не удалённые
 drop policy if exists "mdm_aromas: read published" on public.mdm_aromas;
 create policy "mdm_aromas: read published" on public.mdm_aromas
-  for select to anon, authenticated using (published or public.is_admin());
+  for select to anon, authenticated using (not extra or (published and deleted_at is null and not gone) or public.is_admin());
 drop policy if exists "mdm_aromas: admin write" on public.mdm_aromas;
 create policy "mdm_aromas: admin write" on public.mdm_aromas
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -244,17 +250,32 @@ revoke execute on function public.mdm_orders_stamp() from public, anon, authenti
 drop trigger if exists mdm_orders_stamp on public.mdm_orders;
 create trigger mdm_orders_stamp before update on public.mdm_orders for each row execute function public.mdm_orders_stamp();
 
--- кто добавил аромат (ставится один раз) и кто правил последней
+-- кто добавил аромат (ставится один раз), кто правил последней, когда и кто удалил в архив
 alter table public.mdm_aromas add column if not exists created_by text;
 create or replace function public.mdm_aromas_stamp() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'INSERT' then
     new.created_by := public.my_name();
+    if new.deleted_at is not null then
+      new.deleted_at := now();
+      new.deleted_by := public.my_name();
+    end if;
+    new.updated_by := public.my_name();
   else
     new.created_by := old.created_by;
+    if new.deleted_at is null then
+      new.deleted_by := null;                 -- вернули из архива
+    elsif old.deleted_at is null then
+      new.deleted_at := now();                -- только что удалили: время — по базе, не по браузеру
+      new.deleted_by := public.my_name();
+    else
+      new.deleted_at := old.deleted_at;       -- уже в архиве: срок 30 дней не сдвигается
+      new.deleted_by := old.deleted_by;
+    end if;
+    -- очистка архива идёт без сотрудницы — тогда автор последней правки остаётся прежним
+    new.updated_by := coalesce(public.my_name(), old.updated_by);
   end if;
-  new.updated_by := public.my_name();
   new.updated_at := now();
   return new;
 end $$;
@@ -263,6 +284,18 @@ drop trigger if exists mdm_aromas_stamp on public.mdm_aromas;
 create trigger mdm_aromas_stamp before insert or update on public.mdm_aromas for each row execute function public.mdm_aromas_stamp();
 drop trigger if exists mdm_news_stamp on public.mdm_news;
 create trigger mdm_news_stamp before insert or update on public.mdm_news for each row execute function public.mdm_stamp();
+
+-- ——— архив ароматов: через 30 дней после удаления — навсегда ———
+-- добавленный через админку аромат удаляется строкой целиком; аромат из кода сайта получает отметку gone
+-- (на сайт он больше не вернётся и в архиве не виден). Очистка — каждую ночь (pg_cron).
+create or replace function public.mdm_purge_archive() returns void
+language sql security definer set search_path = public as $$
+  delete from public.mdm_aromas where extra and deleted_at < now() - interval '30 days';
+  update public.mdm_aromas set gone = true where not extra and not gone and deleted_at < now() - interval '30 days';
+$$;
+revoke execute on function public.mdm_purge_archive() from public, anon, authenticated;
+create extension if not exists pg_cron;
+select cron.schedule('mdm-purge-archive', '15 20 * * *', 'select public.mdm_purge_archive()'); -- 01:15 по Ташкенту
 
 -- ——— фото новых ароматов и акций: публичная папка, загружают только сотрудницы ———
 insert into storage.buckets (id, name, public)

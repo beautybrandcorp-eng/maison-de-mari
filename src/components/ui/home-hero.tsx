@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useHidden, useLiveLoaded } from "@/lib/live";
 import { quality, useQuality } from "@/lib/quality";
 import { HeroStats } from "./hero-stats";
 
@@ -29,21 +30,28 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
     tierRef.current = tier;
   }, [tier]);
 
+  // скрытые и удалённые в админке ароматы со стола убираем: стол собирается, когда правки из админки уже пришли
+  const loaded = useLiveLoaded();
+  const off = useHidden();
+  const offKey = [...off].sort().join();
+
   // живая витрина в арке: подгружается отдельно, когда страница уже показана; до готовности — кадр витрины
   useEffect(() => {
     const el = host.current;
-    if (!el || !known) return;
+    if (!el || !known || !loaded) return;
     let ring: { dispose(): void; setLite(l: boolean): void } | null = null;
     let gone = false;
     const start = () =>
-      import("./hero-ring").then(({ mountHeroRing, RING_SLUGS }) => {
+      import("./hero-ring").then(({ mountHeroRing, heroRing }) => {
         if (gone) return;
+        const { ring: specs, slugs } = heroRing(new Set(offKey ? offKey.split(",") : []));
         ring = mountHeroRing(
           el,
+          specs,
           {
             onFront: () => {},
             // нажали на флакон — его страница
-            onPick: (i) => router.push(`/aromaty/${RING_SLUGS[i]}/`),
+            onPick: (i) => router.push(`/aromaty/${slugs[i]}/`),
             onEmpty: () => {},
             onReady: () => setReady(true),
             onSlow: () => quality.reportSlow(),
@@ -61,7 +69,7 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
       ring?.dispose();
       liteRef.current = null;
     };
-  }, [known, router]);
+  }, [known, router, loaded, offKey]);
   // кадры не успевали — витрина переходит на лёгкий режим без пересоздания
   useEffect(() => {
     if (tier) liteRef.current?.(tier === "lite");

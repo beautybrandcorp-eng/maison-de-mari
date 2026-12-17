@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { useHidden } from "@/lib/live";
 import { FAMILIES } from "@/data/families";
 import { AromaCard, plural } from "./aroma-card";
 import { SectionHead } from "./section-head";
@@ -43,6 +44,10 @@ export function FamilyShelf() {
   const reduce = useReducedMotion();
   const [playing, setPlaying] = useState(true);
   const fam = FAMILIES.find((f) => f.id === sel)!;
+  // скрытые и удалённые в админке ароматы в семействах не показываем
+  const off = useHidden();
+  const shown = (f: (typeof FAMILIES)[number]) => f.items.filter((a) => !off.has(a.slug));
+  const famItems = shown(fam);
   // общие с движком ленты флаги и команда «листнуть стрелкой»
   const ctl = useRef({ playing: true, reduce: false, page: (dir: 1 | -1) => void dir });
   useEffect(() => {
@@ -217,7 +222,7 @@ export function FamilyShelf() {
   }, []);
 
   const loop = Array.from({ length: COPIES }, (_, c) => FAMILIES.map((f) => ({ f, c }))).flat();
-  const count = fam.items.length;
+  const count = famItems.length;
   const free = [gap(count, 2), gap(count, 3), gap(count, 4)] as const;
   const tileCls = `${TILE.base[free[0]]} ${TILE.sm[free[1]]} ${TILE.lg[free[2]]}`;
   const moreCls = `${MORE.base[free[0] ? 1 : 0]} ${MORE.sm[free[1] ? 1 : 0]} ${MORE.lg[free[2] ? 1 : 0]}`;
@@ -272,7 +277,7 @@ export function FamilyShelf() {
                   <span className="mt-4 flex items-baseline justify-between gap-3 px-1">
                     <span className={`font-serif text-[22px] italic leading-tight transition-colors ${on ? "text-ink" : "text-ink/85"}`}>{f.title}</span>
                     <span className="shrink-0 text-[11px] tabular-nums tracking-[0.08em] text-gold">
-                      {f.items.length} {plural(f.items.length)}
+                      {shown(f).length} {plural(shown(f).length)}
                     </span>
                   </span>
                   <span className="mt-1 block px-1 text-[13px] text-soft">{f.notes}</span>
@@ -330,13 +335,13 @@ export function FamilyShelf() {
             >
               <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-gold/30 pb-4">
                 <h3 className="font-serif text-[clamp(1.6rem,3vw,2.2rem)] font-light leading-none">
-                  {fam.title} <span className="font-sans text-[12px] tracking-[0.12em] text-gold">{fam.items.length} {plural(fam.items.length)}</span>
+                  {fam.title} <span className="font-sans text-[12px] tracking-[0.12em] text-gold">{famItems.length} {plural(famItems.length)}</span>
                 </h3>
                 <p className="font-serif text-[17px] italic text-soft">{fam.notes}</p>
               </div>
 
               <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-                {fam.items.map((a, i) => (
+                {famItems.map((a, i) => (
                   <motion.li
                     key={a.slug}
                     initial={{ opacity: 0, y: 14 }}

@@ -10,7 +10,7 @@
  */
 
 import { setCovered } from "@/lib/cover";
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { RevealText } from "./reveal-text";
 import { SectionHead } from "./section-head";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
@@ -24,7 +24,7 @@ import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
 import { useReviews } from "@/lib/reviews";
 import { bottleIsOption, buyOptions } from "@/lib/buy";
-import { track, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
+import { track, useHidden, useLiveAroma, useLiveMap, type LiveAroma } from "@/lib/live";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/gsap";
 import { ORDER_TG as TG } from "@/lib/contacts";
 
@@ -109,8 +109,11 @@ function smooth(e0: number, e1: number, x: number) {
 // ───────────────────────── полки
 
 /** initial — аромат, открытый сразу (страница /aromaty/<slug>: ссылка, которой поделились) */
-export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWithImages[]; initial?: string | null }) {
+export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: AromaWithImages[]; initial?: string | null }) {
   const root = useRef<HTMLElement>(null);
+  // скрытые и удалённые в админке ароматы на полках не стоят
+  const off = useHidden();
+  const items = useMemo(() => all.filter((a) => !off.has(a.slug)), [all, off]);
   // цены и наличие с правками из админки
   const live = useLiveMap();
   const price = (a: AromaWithImages) => {

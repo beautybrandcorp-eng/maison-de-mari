@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { cart, cartPanel, useCart } from "@/lib/cart";
 import { bottleIsOption, buyOptions } from "@/lib/buy";
-import { track, useAllAromas } from "@/lib/live";
+import { track, useAllAromas, useLiveLoaded } from "@/lib/live";
 import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
 import { useReviews } from "@/lib/reviews";
@@ -26,6 +26,7 @@ export function ExtraAroma() {
     () => "",
   );
   const all = useAllAromas();
+  const loaded = useLiveLoaded();
   const a = all.find((x) => x.slug === slug && x.extra);
   const [v, setV] = useState(0);
   const items = useCart();
@@ -37,7 +38,7 @@ export function ExtraAroma() {
   if (!a)
     return (
       <div className="mx-auto max-w-[30rem] px-5 text-center">
-        <p className="font-serif text-[1.6rem] leading-snug text-ink">{slug ? "Загружаем аромат…" : "Аромат не найден"}</p>
+        <p className="font-serif text-[1.6rem] leading-snug text-ink">{slug && !loaded ? "Загружаем аромат…" : "Этого аромата сейчас нет на сайте"}</p>
         <Link href="/aromaty/" className="mt-6 inline-flex min-h-11 items-center text-[12px] text-soft underline decoration-ink/20 underline-offset-4 hover:text-ink">
           Ко всем ароматам
         </Link>
