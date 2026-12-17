@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { aromas, type AromaWithImages } from "@/data/aromas";
 import { AromaCard, plural } from "./aroma-card";
 import { SectionHead } from "./section-head";
@@ -11,6 +11,7 @@ import { SectionHead } from "./section-head";
  * «Бренды в бутике» — стена квадратных плиток с фирменными логотипами брендов (надпись как в оригинале, у кого есть — эмблема).
  * Появляются по очереди при прокрутке; при наведении плитка приподнимается, логотип золотеет, пробегает блик и прочерчивается черта;
  * нажатие — плитка «вдавливается» и становится золотой, ниже раскрываются ароматы бренда. Повторное нажатие — закрыть.
+ * Стена сворачивается: по умолчанию видны два ряда (второй тает книзу), кнопка под ней раскрывает все бренды и сворачивает обратно.
  */
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -61,16 +62,77 @@ const logoBox = ({ ar, kind, s = 1 }: Logo) => {
   return { width: `${w}%`, aspectRatio: String(ar) };
 };
 
+/**
+ * Две плитки-действия в конце стены занимают все пустые места последнего ряда (3 / 4 / 6 колонок):
+ * [ширина первой, ширина второй] в колонках. Если пустое место одно — первая закрывает ряд, вторая — новый ряд целиком.
+ */
+const actionSpans = (b: number, c: number): [number, number] => {
+  const free = b % c ? c - (b % c) : c;
+  return free >= 2 ? [Math.ceil(free / 2), Math.floor(free / 2)] : [1, c];
+};
+/** классы готовыми строками (Tailwind их видит); --k — сколько колонок у плитки, по нему её высота = высоте ряда */
+const SPAN = {
+  base: ["", "col-span-1 [--k:1]", "col-span-2 [--k:2]", "col-span-3 [--k:3]"],
+  md: ["", "md:col-span-1 md:[--k:1]", "md:col-span-2 md:[--k:2]", "md:col-span-3 md:[--k:3]", "md:col-span-4 md:[--k:4]"],
+  lg: ["", "lg:col-span-1 lg:[--k:1]", "lg:col-span-2 lg:[--k:2]", "lg:col-span-3 lg:[--k:3]", "lg:col-span-4 lg:[--k:4]", "lg:col-span-5 lg:[--k:5]", "lg:col-span-6 lg:[--k:6]"],
+};
+/** свёрнутая стена — два ряда */
+const ROWS_SHUT = 2;
+
 type Brand = { name: string; logo?: Logo; items: AromaWithImages[] };
 const BRANDS: Brand[] = [...new Set(aromas.map((a) => a.brand))]
   .sort((a, b) => a.localeCompare(b, "en"))
   .map((name) => ({ name, logo: LOGO[name], items: aromas.filter((a) => a.brand === name) }));
+const SPANS = [actionSpans(BRANDS.length, 3), actionSpans(BRANDS.length, 4), actionSpans(BRANDS.length, 6)] as const;
+const spanCls = (k: 0 | 1) => `@container ${SPAN.base[SPANS[0][k]]} ${SPAN.md[SPANS[1][k]]} ${SPAN.lg[SPANS[2][k]]}`;
 
 export function BrandWall() {
   const [sel, setSel] = useState<string | null>(null);
   const reduce = useReducedMotion();
   const panel = useRef<HTMLDivElement>(null);
   const brand = BRANDS.find((b) => b.name === sel);
+  // свернуть / раскрыть стену: open — раскрыта, settled — раскрытие доехало (тогда тени и подъём плиток не обрезаются)
+  const [open, setOpen] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const shut = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // сколько колонок сейчас: плитки ниже двух рядов в свёрнутой стене недоступны клавиатуре и диктору (inert)
+  const [cols, setCols] = useState(6);
+  useEffect(() => {
+    const ul = list.current;
+    if (!ul) return;
+    const ro = new ResizeObserver(() => setCols(getComputedStyle(ul).gridTemplateColumns.split(" ").length));
+    ro.observe(ul);
+    return () => ro.disconnect();
+  }, []);
+  const hidden = (i: number) => !open && i >= cols * ROWS_SHUT;
+
+  // Высота в покое задана классами (свёрнутая считается в CSS — без скачка при загрузке), а переход между
+  // двумя высотами — анимацией: от нынешней высоты к высоте всей стены или двух рядов.
+  const toggle = () => {
+    const el = shut.current;
+    const ul = list.current;
+    const next = !open;
+    setSettled(false);
+    setOpen(next);
+    if (!el || !ul) return;
+    const from = el.getBoundingClientRect().height;
+    let to = el.scrollHeight;
+    if (!next) {
+      const cols = getComputedStyle(ul).gridTemplateColumns.split(" ").length;
+      const row = ul.children[cols * (ROWS_SHUT - 1)] as HTMLElement | undefined;
+      to = row ? ul.offsetTop + row.offsetTop + row.offsetHeight : from;
+      // сворачивают, проскролив стену вниз, — возвращаем к её началу, чтобы не оказаться ниже раздела
+      if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
+    if (reduce) {
+      if (next) setSettled(true);
+      return;
+    }
+    el.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: 650, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }).onfinish = () => {
+      if (next) setSettled(true);
+    };
+  };
 
   const pick = (name: string) => {
     const next = sel === name ? null : name;
@@ -90,26 +152,58 @@ export function BrandWall() {
       <div className="mx-auto max-w-[1280px] px-5 sm:px-8">
         <SectionHead id="brands-title" eyebrow={`${BRANDS.length} домов парфюмерии`} title="Бренды в бутике" />
 
-        <motion.ul
-          variants={grid}
-          initial="hide"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.04 }}
-          className="mt-12 grid grid-cols-3 gap-2.5 sm:mt-14 sm:gap-4 md:grid-cols-4 lg:grid-cols-6"
-        >
-          {BRANDS.map((b) => (
-            <motion.li key={b.name} variants={cell}>
-              <Tile b={b} on={sel === b.name} onClick={() => pick(b.name)} />
-            </motion.li>
-          ))}
-          {/* две плитки-действия дополняют стену до ровных рядов (36 = 6×6 · 4×9 · 3×12) */}
-          <motion.li variants={cell}>
-            <ActionTile href="/aromaty/" title="Все ароматы" note={`${aromas.length} ${plural(aromas.length)}`} icon="arrow" />
-          </motion.li>
-          <motion.li variants={cell}>
-            <ActionTile href="https://t.me/Maisondemari" external title="Не нашли бренд?" note="Спросите в Telegram" noteShort="В Telegram" icon="tg" />
-          </motion.li>
-        </motion.ul>
+        {/* --c — колонок, --g — промежуток: по ним в CSS считается высота двух рядов (свёрнутая стена) и высота широких плиток */}
+        <div className="@container mt-12 [--c:3] [--g:10px] sm:mt-14 sm:[--g:16px] md:[--c:4] lg:[--c:6]">
+          {/* поля по 12 px вокруг — чтобы подъём и тени плиток не обрезались краем; свёрнутая — два ряда, второй тает книзу */}
+          <div
+            ref={shut}
+            id="brand-wall"
+            className={`relative -mx-3 px-3 pt-3 ${
+              open
+                ? settled
+                  ? "overflow-visible"
+                  : "overflow-hidden"
+                : "h-[calc(2*(100cqw_-_(var(--c)_-_1)*var(--g))/var(--c)_+_var(--g)_+_0.75rem)] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_58%,transparent)]"
+            }`}
+          >
+            <motion.ul
+              ref={list}
+              variants={grid}
+              initial="hide"
+              whileInView="show"
+              viewport={{ once: true, amount: 0.04 }}
+              className="relative grid grid-cols-3 gap-2.5 sm:gap-4 md:grid-cols-4 lg:grid-cols-6"
+            >
+              {BRANDS.map((b, i) => (
+                <motion.li key={b.name} variants={cell} inert={hidden(i)}>
+                  <Tile b={b} on={sel === b.name} onClick={() => pick(b.name)} />
+                </motion.li>
+              ))}
+              {/* две плитки-действия занимают все пустые места последнего ряда — стена без дыр на любой ширине */}
+              <motion.li variants={cell} className={spanCls(0)} inert={hidden(BRANDS.length)}>
+                <ActionTile href="/aromaty/" title="Все ароматы" note={`${aromas.length} ${plural(aromas.length)}`} icon="arrow" />
+              </motion.li>
+              <motion.li variants={cell} className={spanCls(1)} inert={hidden(BRANDS.length + 1)}>
+                <ActionTile href="https://t.me/Maisondemari" external title="Не нашли бренд?" note="Спросите в Telegram" noteShort="В Telegram" icon="tg" />
+              </motion.li>
+            </motion.ul>
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-center">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={open}
+            aria-controls="brand-wall"
+            className="group inline-flex min-h-12 items-center gap-3 rounded-full bg-card/80 px-8 text-[11px] font-medium uppercase tracking-[0.28em] text-ink shadow-sm ring-1 ring-ink/15 backdrop-blur-md transition-[box-shadow,color] duration-300 hover:text-gold hover:ring-gold/60"
+          >
+            {open ? "Свернуть бренды" : `Все бренды · ${BRANDS.length}`}
+            <svg aria-hidden viewBox="0 0 24 24" className={`size-4 transition-transform duration-500 ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
 
         {/* ароматы выбранного бренда */}
         <div ref={panel} id="brand-items" aria-live="polite" className="scroll-mt-28">
@@ -270,7 +364,7 @@ function ActionTile({
       whileTap={{ scale: 0.96 }}
       variants={{ rest: { y: 0 }, hover: { y: reduce ? 0 : -5 } }}
       transition={{ type: "spring", stiffness: 380, damping: 26 }}
-      className="group relative flex aspect-square w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-gold/45 bg-paper/40 px-2 text-center backdrop-blur-[2px] transition-[background-color,box-shadow,border-color] duration-500 hover:border-gold hover:bg-card/80 hover:shadow-[0_22px_40px_-26px_rgba(110,80,30,0.55)] sm:gap-3 sm:rounded-2xl sm:px-3"
+      className="group relative flex h-[calc((100cqw_-_(var(--k,1)_-_1)*var(--g,16px))/var(--k,1))] w-full flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-gold/45 bg-paper/40 px-2 text-center backdrop-blur-[2px] transition-[background-color,box-shadow,border-color] duration-500 hover:border-gold hover:bg-card/80 hover:shadow-[0_22px_40px_-26px_rgba(110,80,30,0.55)] sm:gap-3 sm:rounded-2xl sm:px-3"
     >
       <span className="grid size-9 place-items-center rounded-full border border-gold/50 text-gold transition-colors duration-500 group-hover:bg-[linear-gradient(160deg,#e2c487,#a8803f)] group-hover:text-ink sm:size-11">
         {icon === "arrow" ? (
