@@ -10,7 +10,7 @@
  * Every size is a multiple of --u, so the whole thing scales with the viewport. Sounds are
  * synthesized with WebAudio, so there are no asset files.
  *
- * Adapted for BeautyBrand Uz and Maison De Mari: order code and date from the real order, item variants, money
+ * Adapted for Maison De Mari: order code and date from the real order, item variants, money
  * formatter, extra info rows, QR code (exchange / return link) instead of the barcode, localisable
  * labels, `autoPrint` to print as soon as it appears, configurable maker's mark and height.
  */

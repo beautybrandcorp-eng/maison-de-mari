@@ -1,7 +1,6 @@
 # Maison De Mari
 
 Парфюмерный бутик в Ташкенте (t.me/Maisondemari): распив 5/10 мл и полные флаконы под заказ, заказ через Telegram.
-Отдельный проект, не связан с BeautyBrand.
 
 Сайт: https://maison-de-mari.github.io/ (организация GitHub `maison-de-mari`), публикуется GitHub Actions (`.github/workflows/pages.yml`) при каждом пуше в `main`.
 

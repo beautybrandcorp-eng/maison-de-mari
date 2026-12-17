@@ -3,16 +3,16 @@
 import { createContext, useContext } from "react";
 
 /**
- * Сотрудницы — те же, что в админке BeautyBrand (база Supabase общая): свой логин (почта) и пароль у каждой.
+ * Сотрудницы бутика: свой логин (почта) и пароль у каждой — аккаунты в Supabase → Authentication → Users.
  * Имя попадает в базу само (триггеры в supabase/mdm.sql) — подделать его из браузера нельзя.
  * Чтобы добавить сотрудницу: строка здесь + аккаунт в Supabase + запись в таблице admins (см. supabase/mdm.sql).
  */
 export type Staff = { name: string; login: string; role: string; color: string };
 
 export const STAFF: Staff[] = [
-  { name: "Малика", login: "malika@beautybrand.uz", role: "Администратор", color: "#c9a468" },
-  { name: "Дилноза", login: "dilnoza@beautybrand.uz", role: "Менеджер заказов", color: "#c9828f" },
-  { name: "Севара", login: "sevara@beautybrand.uz", role: "Контент и ароматы", color: "#8fb8c9" },
+  { name: "Малика", login: "malika@maisondemari.uz", role: "Администратор", color: "#c9a468" },
+  { name: "Дилноза", login: "dilnoza@maisondemari.uz", role: "Менеджер заказов", color: "#c9828f" },
+  { name: "Севара", login: "sevara@maisondemari.uz", role: "Контент и ароматы", color: "#8fb8c9" },
 ];
 
 export const staffByName = (name?: string | null) => STAFF.find((s) => s.name === name);

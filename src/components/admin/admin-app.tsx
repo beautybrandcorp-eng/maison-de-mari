@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { aromas } from "@/data/aromas";
 import { dropLiveCache, type NewsRow } from "@/lib/live";
-import { currentSession, isAdmin, myName, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
+import { currentSession, forgotPassword, isAdmin, myName, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
+import { Account } from "./account";
 import { AddAroma } from "./add-aroma";
 import { AromasAdmin } from "./aromas-admin";
 import { Analytics, BarList, DailyColumns, dashboardData, type Names } from "./analytics";
@@ -21,6 +22,7 @@ import {
   type Order,
   type OrderPatch,
   type OrderStatus,
+  type PasswordRequest,
   type Review,
   type ReviewStatus,
 } from "./data";
@@ -29,13 +31,13 @@ import { Receipts } from "./receipts";
 import { Avatar, MeContext, STAFF, StaffBadge, staffByName, useMe, type Staff } from "./staff";
 
 /**
- * Админка Maison De Mari (/admin) — такая же, как у BeautyBrand: «Кто сегодня работает?» → свой логин и пароль,
+ * Админка Maison De Mari (/admin): «Кто сегодня работает?» → свой логин и пароль,
  * тёмная или светлая тема, дашборд, аналитика, заказы, чеки (обмен и возврат), отзывы, ароматы, добавление аромата
- * и уведомления (колокольчик на сайте). База — тот же Supabase, что у BeautyBrand (таблицы mdm_*, supabase/mdm.sql);
+ * и уведомления (колокольчик на сайте). База — свой проект Supabase у Maison (таблицы mdm_*, supabase/mdm.sql);
  * пока ключи базы не заданы при сборке — открывается демо с примерными данными (ничего не сохраняется).
  */
 
-type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "aromas" | "add" | "news";
+type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "aromas" | "add" | "news" | "account";
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Дашборд", icon: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" },
   { id: "analytics", label: "Аналитика", icon: "M4 20V10m6 10V4m6 16v-7m4 7H3" },
@@ -45,7 +47,11 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "aromas", label: "Ароматы", icon: "M10 3h4v3h-4zM8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3Z" },
   { id: "add", label: "Добавить аромат", icon: "M12 5v14M5 12h14" },
   { id: "news", label: "Уведомления", icon: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Zm4 4.5a2 2 0 0 0 4 0" },
+  { id: "account", label: "Мой аккаунт", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.5 8.5a7.5 7.5 0 0 1 15 0" },
 ];
+
+/** администратор — тот, кто ставит пароли сотрудницам (в базе: admins.is_owner) */
+const OWNER = STAFF.find((s) => s.role === "Администратор");
 
 const scrollTop = () => document.getElementById("admin-root")?.scrollTo({ top: 0 });
 
@@ -86,13 +92,30 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** «Забыли пароль?»: спросить → просьба отправлена */
+  const [forgot, setForgot] = useState<"off" | "ask" | "sent">("off");
 
   const pick = (s: Staff) => {
     setWho(s);
     setEmail(s.login);
     setPassword("");
     setError("");
+    setForgot("off");
   };
+
+  async function askReset() {
+    if (!who) return;
+    setError("");
+    setBusy(true);
+    try {
+      await forgotPassword(who.name);
+      setForgot("sent");
+    } catch {
+      setError("Не удалось отправить просьбу. Проверьте интернет и попробуйте ещё раз.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -159,7 +182,9 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
                 Не я
               </button>
             </div>
-            {supabaseEnabled ? (
+            {supabaseEnabled && forgot !== "off" ? (
+              <Forgot who={who} state={forgot} busy={busy} error={error} onAsk={askReset} onBack={() => (setForgot("off"), setError(""))} />
+            ) : supabaseEnabled ? (
               <form onSubmit={submit} noValidate className="mt-6 space-y-4">
                 <div>
                   <label htmlFor="a-email" className="mb-1.5 block text-sm font-medium">
@@ -181,13 +206,19 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
                 <button type="submit" className="a-btn a-btn-gold w-full" disabled={busy}>
                   {busy ? "Входим…" : "Войти"}
                 </button>
-                <p className="text-center text-xs text-[var(--a-muted)]">Логин и пароль — те же, что в админке BeautyBrand.</p>
+                <button
+                  type="button"
+                  onClick={() => (setForgot("ask"), setError(""))}
+                  className="mx-auto block min-h-11 px-3 text-sm text-[var(--a-muted)] underline-offset-4 hover:text-[var(--a-text)] hover:underline"
+                >
+                  Забыли пароль?
+                </button>
               </form>
             ) : (
               <div className="mt-6 space-y-4 text-sm leading-relaxed">
                 <p className="text-[var(--a-muted)]">
-                  База ещё не подключена, поэтому логин и пароль пока не проверяются. Когда подключите Supabase, каждая сотрудница войдёт своим логином и паролем — теми
-                  же, что в админке BeautyBrand (см. <code>supabase/mdm.sql</code>).
+                  База ещё не подключена, поэтому логин и пароль пока не проверяются. Когда подключите Supabase, каждая сотрудница войдёт своим логином и паролем
+                  (см. <code>supabase/mdm.sql</code>).
                 </p>
                 <button type="button" className="a-btn a-btn-gold w-full" onClick={() => demo(who.name)}>
                   Открыть демо как {who.name}
@@ -203,6 +234,44 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
         </p>
       </div>
     </main>
+  );
+}
+
+/** «Забыли пароль?»: на логины письма не приходят — просьба уходит администратору, она ставит новый пароль */
+function Forgot({ who, state, busy, error, onAsk, onBack }: { who: Staff; state: "ask" | "sent"; busy: boolean; error: string; onAsk: () => void; onBack: () => void }) {
+  const isOwner = who.name === OWNER?.name;
+  const owner = OWNER?.name ?? "Администратор";
+  return (
+    <div className="mt-6 space-y-4 text-sm leading-relaxed" aria-live="polite">
+      <h2 className="font-display text-lg">Забыли пароль?</h2>
+      {state === "sent" ? (
+        <p className="text-[var(--a-green)]" role="status">
+          Просьба отправлена. {owner} увидит её в админке и передаст вам новый пароль. Потом его можно сменить в разделе «Мой аккаунт».
+        </p>
+      ) : isOwner ? (
+        <p className="text-[var(--a-muted)]">
+          Вы администратор, поэтому новый пароль вам ставят в Supabase → SQL Editor (готовая строка — в конце файла <code>supabase/mdm.sql</code>).
+        </p>
+      ) : (
+        <p className="text-[var(--a-muted)]">
+          Письма на логин не приходят, поэтому новый пароль ставит администратор — {owner}. Отправьте просьбу: она увидит её в админке и передаст вам новый
+          пароль лично.
+        </p>
+      )}
+      {error ? (
+        <p className="text-[var(--a-rose)]" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {state === "ask" && !isOwner ? (
+        <button type="button" className="a-btn a-btn-gold w-full" disabled={busy} onClick={onAsk}>
+          {busy ? "Отправляем…" : "Попросить новый пароль"}
+        </button>
+      ) : null}
+      <button type="button" className="a-btn a-btn-line w-full" onClick={onBack}>
+        Назад ко входу
+      </button>
+    </div>
   );
 }
 
@@ -230,7 +299,7 @@ export function AdminApp() {
         if (s && (await isAdmin(s.access_token).catch(() => false)) && !off) {
           setMe((await myName(s.access_token)) ?? "");
           setSession(s);
-          setApi(liveApi(s.access_token));
+          setApi(liveApi(s.access_token, s.email));
         }
       })
       .finally(() => !off && setReady(true));
@@ -247,7 +316,7 @@ export function AdminApp() {
           onDone={(s, name) => {
             setMe(name);
             setSession(s);
-            setApi(liveApi(s.access_token));
+            setApi(liveApi(s.access_token, s.email));
           }}
           demo={(name) => {
             setMe(name);
@@ -281,6 +350,8 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
   const [reviews, setReviews] = useState<Review[]>([]);
   const [rows, setRows] = useState<AromaRowEx[]>([]);
   const [news, setNews] = useState<NewsRow[]>([]);
+  const [owner, setOwner] = useState(false);
+  const [pwRequests, setPwRequests] = useState<PasswordRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const me = useMe();
@@ -313,6 +384,10 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
       setEvents(e);
       setRows(a);
       setNews(n);
+      // администратор видит просьбы «Забыли пароль?» (значок у «Мой аккаунт»)
+      const own = await api.isOwner();
+      setOwner(own);
+      setPwRequests(own ? await api.passwordRequests() : []);
     } catch (e) {
       setError(
         String(e).includes("42P01") || String(e).includes("404")
@@ -377,7 +452,7 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
 
   const newOrders = orders.filter((o) => o.status === "new").length;
   const pending = reviews.filter((r) => r.status === "pending").length;
-  const counts: Partial<Record<Tab, number>> = { orders: newOrders, reviews: pending };
+  const counts: Partial<Record<Tab, number>> = { orders: newOrders, reviews: pending, account: pwRequests.length };
 
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15.5rem_minmax(0,1fr)]">
@@ -464,6 +539,8 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
             <AddAroma api={api} rows={rows} onSaved={changed} />
           ) : tab === "news" ? (
             <NewsAdmin api={api} news={news} onChange={changed} />
+          ) : tab === "account" ? (
+            <Account api={api} owner={owner} requests={pwRequests} onRequests={setPwRequests} />
           ) : (
             <AromasAdmin api={api} rows={rows} onAdd={() => go("add")} onChange={changed} />
           )}

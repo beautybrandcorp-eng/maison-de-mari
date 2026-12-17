@@ -1,6 +1,6 @@
 /**
- * Минимальный клиент Supabase на fetch (REST, вход по паролю, загрузка фото), без SDK — как в BeautyBrand.
- * Проект тот же, что у BeautyBrand; таблицы Maison — mdm_* (supabase/mdm.sql).
+ * Минимальный клиент Supabase на fetch (REST, вход по паролю, загрузка фото), без SDK.
+ * Свой проект Supabase у Maison; таблицы — mdm_* (supabase/mdm.sql).
  * Ключи при сборке: NEXT_PUBLIC_SUPABASE_URL и NEXT_PUBLIC_SUPABASE_ANON_KEY (секреты GitHub → pages.yml).
  * anon-ключ публичный по замыслу Supabase: доступ ограничивают правила RLS.
  */
@@ -80,6 +80,24 @@ export async function currentSession(): Promise<Session | null> {
 export function signOut() {
   save(null);
 }
+
+/**
+ * Сменить свой пароль: сначала входим со старым (неверный → Error("wrong")), потом ставим новый.
+ * Свежий вход нужен ещё и потому, что Supabase может требовать недавний вход для смены пароля.
+ * Ошибки Supabase — коды error_code: same_password, weak_password, reauthentication_needed.
+ */
+export async function changePassword(email: string, current: string, next: string): Promise<void> {
+  const s = await signIn(email, current);
+  const res = await fetch(`${SB_URL}/auth/v1/user`, { method: "PUT", headers: headers(s.access_token), body: JSON.stringify({ password: next }) });
+  if (!res.ok) {
+    const j = (await res.json().catch(() => ({}))) as { error_code?: string };
+    throw new Error(j.error_code ?? String(res.status));
+  }
+}
+
+/** «Забыли пароль?»: просьба администратору (на логины письма не приходят); для чужого имени база молча ничего не делает */
+export const forgotPassword = (name: string) =>
+  rest("rpc/mdm_forgot_password", { method: "POST", body: JSON.stringify({ p_name: name }), headers: { Prefer: "return=minimal" } });
 
 export const isAdmin = (token: string) => rest<boolean>("rpc/is_admin", { method: "POST", token, body: "{}" });
 export const myName = (token: string) => rest<string | null>("rpc/my_name", { method: "POST", token, body: "{}" }).catch(() => null);

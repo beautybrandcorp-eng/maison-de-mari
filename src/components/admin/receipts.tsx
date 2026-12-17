@@ -39,7 +39,7 @@ function parseQuery(q: string): { receipt: ReceiptData | null; code?: string; te
 }
 
 /**
- * Раздел «Чеки» — как в админке BeautyBrand: все чеки заказов с сайта, поиск по номеру/телефону/ссылке из QR,
+ * Раздел «Чеки»: все чеки заказов с сайта, поиск по номеру/телефону/ссылке из QR,
  * сканер QR камерой (в QR чека покупателя — ссылка /chek/#…), бумажный чек, обмен и возврат с подписью сотрудницы.
  */
 export function Receipts({ orders, onPatch, demo }: { orders: Order[]; onPatch: (id: number, patch: OrderPatch) => void; demo: boolean }) {

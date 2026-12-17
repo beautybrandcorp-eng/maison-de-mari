@@ -2,7 +2,8 @@
 
 import { aromas } from "@/data/aromas";
 import type { AromaRow, NewsRow, OrderItem } from "@/lib/live";
-import { rest, upload } from "@/lib/supabase";
+import { changePassword, rest, upload } from "@/lib/supabase";
+import { staffByName } from "./staff";
 
 /**
  * Данные админки: заказы и чеки, отзывы, правки ароматов, уведомления, события аналитики.
@@ -51,6 +52,8 @@ export type Review = {
 };
 
 export type Event = { created_at: string; kind: "view" | "cart" | "fav" | "search"; slug: string | null };
+/** просьба «Забыли пароль?» от сотрудницы — видит только администратор */
+export type PasswordRequest = { name: string; created_at: string };
 /** строка аромата с подписью, кто добавил */
 export type AromaRowEx = AromaRow & { created_by?: string | null; created_at?: string };
 
@@ -81,11 +84,18 @@ export type Api = {
   deleteNews(id: string): Promise<void>;
   events(sinceIso: string): Promise<Event[]>;
   upload(file: File, folder: string): Promise<string>;
+  /** администратор: видит просьбы «Забыли пароль?» и ставит сотрудницам новые пароли */
+  isOwner(): Promise<boolean>;
+  /** сменить свой пароль (старый проверяется) */
+  changePassword(current: string, next: string): Promise<void>;
+  passwordRequests(): Promise<PasswordRequest[]>;
+  /** новый пароль сотруднице — только администратор */
+  setPassword(name: string, password: string): Promise<void>;
 };
 
 const minimal = { Prefer: "return=minimal" };
 
-export function liveApi(token: string): Api {
+export function liveApi(token: string, email: string): Api {
   const r = <T>(path: string, init: RequestInit = {}) => rest<T>(path, { ...init, token });
   return {
     demo: false,
@@ -108,6 +118,11 @@ export function liveApi(token: string): Api {
     events: (since) =>
       r<Event[]>(`mdm_events?select=created_at,kind,slug&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=20000`).catch(() => []),
     upload: (file, folder) => upload(file, token, folder),
+    // функций паролей может ещё не быть (старый mdm.sql) — тогда раздел просто без них
+    isOwner: () => r<boolean>("rpc/am_owner", { method: "POST", body: "{}" }).catch(() => false),
+    changePassword: (current, next) => changePassword(email, current, next),
+    passwordRequests: () => r<PasswordRequest[]>("mdm_password_requests?select=*&order=created_at.desc").catch(() => []),
+    setPassword: (name, password) => r("rpc/mdm_set_password", { method: "POST", body: JSON.stringify({ p_name: name, p_password: password }), headers: minimal }),
   };
 }
 
@@ -213,6 +228,8 @@ export function demoApi(me: string): Api {
   let news: NewsRow[] = [
     { id: "demo-1", created_at: ago(48), tag: "Акция", title: "−10% на второй распив", text: "До конца недели: второй распив в заказе — со скидкой 10%.", img: null, href: "https://t.me/Maisondemari", published: true, updated_by: "Малика" },
   ];
+  // просьба о новом пароле — чтобы администратор видела, как это выглядит
+  let requests: PasswordRequest[] = [{ name: "Дилноза", created_at: ago(1.5) }];
   const events: Event[] = [];
   for (let k = 0; k < 2700; k++) {
     const a = R() < 0.25 ? aromas[Math.floor(R() * aromas.length)] : pick();
@@ -257,6 +274,14 @@ export function demoApi(me: string): Api {
     },
     events: (since) => wait(events.filter((e) => e.created_at >= since)),
     upload: async (file) => URL.createObjectURL(file),
+    isOwner: async () => staffByName(me)?.role === "Администратор",
+    changePassword: async (current) => {
+      if (!current) throw new Error("wrong");
+    },
+    passwordRequests: () => wait(requests),
+    setPassword: async (name) => {
+      requests = requests.filter((q) => q.name !== name);
+    },
   };
 }
 

@@ -332,7 +332,7 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
     navigator.clipboard?.writeText(text).catch(() => {});
     window.open(`https://t.me/${TG_USER}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     window.sessionStorage.setItem("mdm-last-order", text);
-    // чек с QR-кодом для обмена и возврата — как в BeautyBrand: принтер печатает его сразу, копия — в «Моих чеках»
+    // чек с QR-кодом для обмена и возврата: принтер печатает его сразу, копия — в «Моих чеках»
     const receipt: ReceiptData = {
       c: code,
       d: new Date().toISOString(),

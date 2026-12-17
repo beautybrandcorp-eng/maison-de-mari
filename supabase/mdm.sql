@@ -1,39 +1,93 @@
--- Maison De Mari: таблицы админки в ТОМ ЖЕ проекте Supabase, что у BeautyBrand.
--- Свои таблицы с приставкой mdm_, права — через общие public.admins / public.is_admin() / public.my_name()
--- (они уже созданы admin.sql BeautyBrand): в админку Maison входят те же сотрудницы своими логинами.
+-- Maison De Mari: база админки — свой отдельный проект Supabase.
+-- Сотрудницы (public.admins), заказы, ароматы, уведомления, события, чеки, отзывы и фото — всё здесь.
 --
--- Как выполнить: Supabase → SQL Editor → New query → вставить весь файл → Run. Повторный запуск безопасен.
--- Таблицы BeautyBrand этот файл не трогает.
+-- Как выполнить: Supabase → SQL Editor → New query → вставить весь файл → Run. Повторный запуск безопасен:
+-- ничего не удаляет и данные не трогает.
+-- Сначала создайте сотрудниц в Authentication → Users (почта + пароль, «Auto Confirm User») —
+-- последний блок файла даёт им доступ к админке. Добавили сотрудницу позже — запустите файл ещё раз.
 
 -- ——— сотрудницы и проверка «это админ?» ———
--- Обычно они уже есть (admin.sql BeautyBrand) — тогда блок ничего не меняет.
--- Если базы BeautyBrand нет (новый пустой проект) — создаются здесь, чтобы файл работал и сам по себе.
 create table if not exists public.admins (
   user_id  uuid primary key references auth.users (id) on delete cascade,
   name     text not null check (char_length(name) between 1 and 40)
 );
 alter table public.admins enable row level security;
-do $$
+-- читать таблицу напрямую нельзя никому: доступ только через функции ниже
+revoke all on public.admins from anon, authenticated;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid())
+$$;
+create or replace function public.my_name() returns text
+language sql stable security definer set search_path = public as $$
+  select name from public.admins where user_id = auth.uid()
+$$;
+revoke execute on function public.is_admin() from public;
+revoke execute on function public.my_name() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.my_name() to authenticated;
+
+-- ——— пароли ———
+-- Свой пароль каждая меняет сама: админка → «Мой аккаунт» (старый пароль + новый).
+-- На логины @maisondemari.uz письма не приходят, поэтому «сбросить по почте» нельзя: сотрудница на экране входа
+-- жмёт «Забыли пароль?» → просьба видна администратору (is_owner) в «Мой аккаунт» → она ставит новый пароль.
+create extension if not exists pgcrypto with schema extensions;
+alter table public.admins add column if not exists is_owner boolean not null default false;
+create unique index if not exists admins_name on public.admins (name);
+
+create or replace function public.am_owner() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select is_owner from public.admins where user_id = auth.uid()), false)
+$$;
+revoke execute on function public.am_owner() from public;
+grant execute on function public.am_owner() to authenticated;
+
+create table if not exists public.mdm_password_requests (
+  name        text primary key check (char_length(name) between 1 and 40),
+  created_at  timestamptz not null default now()
+);
+alter table public.mdm_password_requests enable row level security;
+revoke all on public.mdm_password_requests from anon, authenticated;
+drop policy if exists "mdm_password_requests: owner read" on public.mdm_password_requests;
+create policy "mdm_password_requests: owner read" on public.mdm_password_requests
+  for select to authenticated using (public.am_owner());
+grant select on public.mdm_password_requests to authenticated;
+
+-- «Забыли пароль?»: просьба только от имени настоящей сотрудницы, по одной на каждую (повтор обновляет время)
+create or replace function public.mdm_forgot_password(p_name text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.mdm_password_requests (name)
+  select name from public.admins where name = p_name
+  on conflict (name) do update set created_at = now()
+$$;
+revoke execute on function public.mdm_forgot_password(text) from public;
+grant execute on function public.mdm_forgot_password(text) to anon, authenticated;
+
+-- новый пароль сотруднице ставит только администратор; просьба после этого закрывается
+create or replace function public.mdm_set_password(p_name text, p_password text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  target uuid;
 begin
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                 where n.nspname = 'public' and p.proname = 'is_admin' and p.pronargs = 0) then
-    execute $f$
-      create function public.is_admin() returns boolean
-      language sql stable security definer set search_path = public as
-      'select exists (select 1 from public.admins where user_id = auth.uid())'
-    $f$;
-    grant execute on function public.is_admin() to anon, authenticated;
+  if not public.am_owner() then
+    raise exception 'only owner' using errcode = '42501';
   end if;
-  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                 where n.nspname = 'public' and p.proname = 'my_name' and p.pronargs = 0) then
-    execute $f$
-      create function public.my_name() returns text
-      language sql stable security definer set search_path = public as
-      'select name from public.admins where user_id = auth.uid()'
-    $f$;
-    grant execute on function public.my_name() to authenticated;
+  if char_length(coalesce(p_password, '')) < 8 then
+    raise exception 'password too short' using errcode = '22023';
   end if;
+  select user_id into target from public.admins where name = p_name;
+  if target is null then
+    raise exception 'no such staff' using errcode = 'P0002';
+  end if;
+  update auth.users
+     set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf', 10)),
+         updated_at = now()
+   where id = target;
+  delete from public.mdm_password_requests where name = p_name;
 end $$;
+revoke execute on function public.mdm_set_password(text, text) from public;
+grant execute on function public.mdm_set_password(text, text) to authenticated;
 
 -- ——— заказы из корзины сайта ———
 create table if not exists public.mdm_orders (
@@ -264,15 +318,20 @@ revoke execute on function public.mdm_reviews_stamp() from public, anon, authent
 drop trigger if exists mdm_reviews_stamp on public.mdm_reviews;
 create trigger mdm_reviews_stamp before update on public.mdm_reviews for each row execute function public.mdm_reviews_stamp();
 
--- ——— сотрудницы: те же три аккаунта, что в BeautyBrand (почты — как в src/components/admin/staff.tsx) ———
+-- ——— сотрудницы: почты — как в src/components/admin/staff.tsx ———
 -- Аккаунты создаются в Supabase → Authentication → Users (почта + пароль, «Auto Confirm User»).
--- Если staff.sql BeautyBrand уже выполнялся — строка ничего не меняет.
-insert into public.admins (user_id, name)
-select u.id, s.name
+-- Строка появляется только для уже созданных аккаунтов; повторный запуск ничего не дублирует.
+-- is_owner = администратор: видит просьбы «Забыли пароль?» и ставит сотрудницам новые пароли.
+insert into public.admins (user_id, name, is_owner)
+select u.id, s.name, s.is_owner
 from (values
-  ('malika@beautybrand.uz', 'Малика'),
-  ('dilnoza@beautybrand.uz', 'Дилноза'),
-  ('sevara@beautybrand.uz', 'Севара')
-) as s (email, name)
+  ('malika@maisondemari.uz', 'Малика', true),
+  ('dilnoza@maisondemari.uz', 'Дилноза', false),
+  ('sevara@maisondemari.uz', 'Севара', false)
+) as s (email, name, is_owner)
 join auth.users u on lower(u.email) = s.email
-on conflict (user_id) do update set name = excluded.name;
+on conflict (user_id) do update set name = excluded.name, is_owner = excluded.is_owner;
+
+-- Администратор сама забыла пароль: выполните здесь же, в SQL Editor, одну строку,
+-- вписав новый пароль (не короче 8 знаков) вместо НОВЫЙ-ПАРОЛЬ:
+--   update auth.users set encrypted_password = extensions.crypt('НОВЫЙ-ПАРОЛЬ', extensions.gen_salt('bf', 10)) where email = 'malika@maisondemari.uz';

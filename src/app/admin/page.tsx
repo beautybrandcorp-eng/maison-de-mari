@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#15100d" };
 
-/** админка: на весь экран поверх сайта (шапка, снег и фон на /admin скрыты); тема — как у админки BeautyBrand */
+/** админка: на весь экран поверх сайта (шапка, снег и фон на /admin скрыты) */
 export default function AdminPage() {
   return (
     <>

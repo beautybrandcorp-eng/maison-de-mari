@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { FAMILIES } from "@/data/families";
 import { sum, type Event, type Order, type Review } from "./data";
 
-/* Цвета графиков — как в админке BeautyBrand (проверены валидатором dataviz на тёмной панели #1e1713) */
+/* Цвета графиков (проверены валидатором dataviz на тёмной панели #1e1713) */
 export const C1 = "#b98a35"; // золото — основной ряд
 export const C2 = "#c85c7c"; // роза — второй ряд
 const GRID = "rgba(207,174,120,0.12)";

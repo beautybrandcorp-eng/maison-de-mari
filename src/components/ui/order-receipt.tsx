@@ -5,7 +5,7 @@ import { ReceiptPrinter, type ReceiptLabels } from "./receipt-printer";
 import { sum } from "@/lib/cart";
 import { receiptDate, receiptItems, receiptPopup, receiptUrl, type ReceiptData } from "@/lib/receipt";
 
-/** Подписи принтера по-русски — как в BeautyBrand */
+/** Подписи принтера по-русски */
 export const RECEIPT_T = {
   order: "Чек",
   total: "Итого",

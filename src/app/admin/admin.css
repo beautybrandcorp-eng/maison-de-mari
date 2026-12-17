@@ -1,4 +1,4 @@
-/* Админка — та же тема, что у BeautyBrand: «тёмный бутик» (шоколад, золото, светлая бумага для текста)
+/* Админка — тема «тёмный бутик» (шоколад, золото, светлая бумага для текста)
    и светлая — переключатель внизу меню, выбор запоминается в браузере (html[data-admin-theme]). */
 .admin {
   --a-bg: #15100d;
@@ -65,7 +65,7 @@ html[data-admin-theme="light"] .admin .a-btn-gold:hover {
 .admin * {
   scrollbar-color: var(--a-raised) transparent;
 }
-/* заголовки — Jost, чуть плотнее (как в админке BeautyBrand) */
+/* заголовки — Jost, чуть плотнее */
 .admin .font-display {
   font-family: var(--font-jost), system-ui, sans-serif;
   letter-spacing: -0.025em;
