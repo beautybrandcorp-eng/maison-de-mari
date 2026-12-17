@@ -1,15 +1,19 @@
 "use client";
 
 /**
- * Витрина ароматов — стеклянные полки по настроениям (по мотивам Product Shelf, Aakash Mehra).
- * Флаконы — наши фото. Нажатие: флакон перелетает со своего места на полке на страницу аромата и делает
+ * Витрина ароматов — полки по настроениям по дизайн-системе «Витрина-полки» (VITRINA-DESIGN.md, референс VITRINA.png):
+ * каждое настроение — стена во всю ширину из своего материала (известь → песок → эспрессо → травертин, тёмная одна
+ * и третья), между стенами светлый шов 3 px. На стене полки на 80% ширины (на телефоне шире), флаконы раскладываются
+ * по полкам поровну и стоят в точках k/(n+1) полки; подписи — под полкой по оси флакона, один шрифт Jost.
+ * Полка своя у каждой стены: тонкое стекло на латунных опорах, толстый акрил с тёплым светом снизу, дымчатое стекло
+ * с янтарным светом на тёмной стене. Флаконы — наши фото. Нажатие: флакон перелетает со своего места на полке на страницу аромата и делает
  * оборот (перёд → бок → спина → перёд, по нашим фото сбоку и сзади). Его можно крутить пальцем: пока
  * держишь — 1:1, отпустил — докручивается с той же скоростью и встаёт лицом. Назад или Escape — флакон
  * возвращается на своё место. Пружины без отскока, при «уменьшить движение» — простое проявление.
  */
 
 import { setCovered } from "@/lib/cover";
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { RevealText } from "./reveal-text";
 import { SectionHead } from "./section-head";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
@@ -46,17 +50,79 @@ const FLAT: Record<string, number> = {
 
 const priceFrom = (a: AromaWithImages) => (a.ask ? "цена по запросу" : a.usd ? `от ${minUsd(a)} $` : `от ${sum(minSum(a))}`);
 const notes = (list: readonly Note[]) => list.map((n) => NOTE[n][0]).join(" · ");
-/** флаконов на одной полке: на телефоне 3 (крупнее, подписи читаются), с планшета — 4 */
-const NARROW = "(max-width: 639px)";
-const subscribeNarrow = (cb: () => void) => {
-  const m = window.matchMedia(NARROW);
+/**
+ * Флаконов на полке: с 1024 px — 4 (как на референсе), уже — 3. Два на телефоне (как в таблице дизайн-системы)
+ * при нечётном числе ароматов оставляли бы один флакон на отдельной полке — поэтому и на телефоне 3.
+ */
+const WIDE = "(min-width: 1024px)";
+const subscribeWide = (cb: () => void) => {
+  const m = window.matchMedia(WIDE);
   m.addEventListener("change", cb);
   return () => m.removeEventListener("change", cb);
 };
 const usePerShelf = () =>
-  useSyncExternalStore(subscribeNarrow, () => (window.matchMedia(NARROW).matches ? 3 : 4), () => 4);
+  useSyncExternalStore(subscribeWide, () => (window.matchMedia(WIDE).matches ? 4 : 3), () => 4);
 
-const chunk = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+/** поровну по полкам: 13 при 4 на полке — 4 + 3 + 3 + 3, а не 4 + 4 + 4 + 1; одинокого флакона на полке не бывает */
+const spread = <T,>(xs: T[], per: number) => {
+  const rows = Math.ceil(xs.length / per);
+  const base = Math.floor(xs.length / rows);
+  const extra = xs.length % rows;
+  const out: T[][] = [];
+  for (let r = 0, i = 0; r < rows; r++) {
+    const n = base + (r < extra ? 1 : 0);
+    out.push(xs.slice(i, i + n));
+    i += n;
+  }
+  return out;
+};
+
+/** колонки полки: n предметов в точках k/(n+1) — полшага, n шагов, полшага; каждая колонка — шаг, подпись по оси флакона */
+const shelfCols = (n: number) => `1fr repeat(${n}, 2fr) 1fr`;
+
+/**
+ * Ширина флакона (--bw) — от полки, а не от числа предметов в ряду: высота флаконов на всех полках стены одна.
+ * Шаг — 1/(per+1) полки; флакон занимает до 90–96% шага, но не крупнее 150–160 px.
+ */
+const BW: Record<number, string> = { 3: "[--bw:min(150px,24cqw)]", 4: "[--bw:min(160px,18cqw)]" };
+
+// ───────────────────────── стены (VITRINA-DESIGN.md)
+
+type Wall = "limewash" | "sand" | "espresso" | "travertine";
+/** порядок референса: светлая — светлая — тёмная — светлая; при повторе тёмная никогда не встанет две подряд */
+const WALLS: Wall[] = ["limewash", "sand", "espresso", "travertine"];
+const WALL_BG: Record<Wall, string> = { limewash: "vt-limewash", sand: "vt-sand", espresso: "vt-espresso", travertine: "vt-travertine" };
+
+/**
+ * Текст на стене — с проверенным контрастом: метка бренда тёмной латунью (5,4 / 4,8), на травертине мелкий текст
+ * только чернилами (7,0); на эспрессо — слоновая кость и светлая латунь (9,8 / 5,3).
+ */
+const TONE: Record<Wall, { head: string; brand: string; name: string; price: string; ring: string; refl: string; shadow: string; labels: string }> = {
+  limewash: {
+    head: "text-vt-ink", brand: "text-vt-brass-text", name: "text-vt-ink", price: "text-vt-taupe",
+    ring: "focus-visible:ring-vt-brass-text", refl: "opacity-25", shadow: "bg-[radial-gradient(closest-side,rgba(56,42,30,0.34),transparent)]", labels: "mt-5 sm:mt-6",
+  },
+  sand: {
+    head: "text-vt-ink", brand: "text-vt-brass-text", name: "text-vt-ink", price: "text-vt-taupe",
+    ring: "focus-visible:ring-vt-brass-text", refl: "opacity-15", shadow: "bg-[radial-gradient(closest-side,rgba(56,42,30,0.3),transparent)]", labels: "mt-5 sm:mt-6",
+  },
+  espresso: {
+    head: "text-vt-ivory-text", brand: "text-vt-brass-hi", name: "text-vt-ivory-text", price: "text-vt-ivory-soft",
+    ring: "focus-visible:ring-vt-brass-hi", refl: "opacity-30", shadow: "bg-[radial-gradient(closest-side,rgba(10,6,3,0.55),transparent)]", labels: "mt-8 sm:mt-9",
+  },
+  travertine: {
+    head: "text-vt-ink", brand: "text-vt-ink", name: "text-vt-ink", price: "text-vt-ink",
+    ring: "focus-visible:ring-vt-ink", refl: "opacity-25", shadow: "bg-[radial-gradient(closest-side,rgba(56,42,30,0.34),transparent)]", labels: "mt-5 sm:mt-6",
+  },
+};
+
+const aromasWord = (n: number) => {
+  const d = n % 10;
+  const h = n % 100;
+  if (d === 1 && h !== 11) return "аромат";
+  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return "аромата";
+  return "ароматов";
+};
 
 // ───────────────────────── флакон, который можно повернуть
 
@@ -103,8 +169,8 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
     return l.soldOut ? "нет в наличии" : priceFrom(l);
   };
 
-  // полки появляются при прокрутке: флаконы поднимаются волной, подписи проявляются, по стеклу бежит блик;
-  // ряды чуть отстают от страницы (параллакс) — появляется глубина
+  // полки появляются при прокрутке: полка прочерчивается, флаконы встают на неё волной, по стеклу бежит блик,
+  // подписи проявляются. Параллакса рядов нет: полка прикручена к стене и с ней не разъезжается
   const per = usePerShelf();
   useGSAP(
     () => {
@@ -124,12 +190,11 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
               0.7,
             )
             .from(row.querySelectorAll("[data-shelf-label]"), { autoAlpha: 0, y: 6, duration: 1.1, ease: "power2.out", stagger: { each: 0.12, from: "center" } }, 0.85);
-          gsap.fromTo(row, { y: 34 }, { y: -34, ease: "none", scrollTrigger: { trigger: row, start: "top bottom", end: "bottom top", scrub: true } });
         });
       });
       return () => mm.revert();
     },
-    // ряды перестраиваются при смене числа флаконов на полке (телефон ↔ планшет) — анимации заводятся заново
+    // ряды перестраиваются при смене числа флаконов на полке (3 ↔ 4) — анимации заводятся заново
     { scope: root, dependencies: [per], revertOnUpdate: true },
   );
   const [openId, setOpenId] = useState<string | null>(initial);
@@ -160,80 +225,106 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
     };
   }, [openId]);
 
-  return (
-    <section ref={root} id="shelf" aria-labelledby="shelf-title" className="relative w-full scroll-mt-0 text-ink">
-      <LayoutGroup>
-        <div className="mx-auto w-full max-w-[1100px] px-4 pt-20 pb-16 sm:px-6">
-          {/* полки — своя страница (/aromaty), поэтому главный заголовок страницы; «Витрина» — это 3D-страница /vitrina */}
-          <SectionHead as="h1" id="shelf-title" eyebrow="Полки по настроению" title="Ароматы" className="mb-14" />
+  // стены по порядку настроений; материал — по месту стены, чтобы ритм «светлая — светлая — тёмная — светлая» держался всегда
+  const walls = MOODS.map((mood) => ({ mood, list: items.filter((a) => MOOD_OF[a.slug] === mood) })).filter((w) => w.list.length);
 
-          {MOODS.map((mood) => {
-            const list = items.filter((a) => MOOD_OF[a.slug] === mood);
-            if (!list.length) return null;
+  return (
+    <section ref={root} id="shelf" aria-labelledby="shelf-title" className="relative w-full scroll-mt-0 pb-16 text-ink">
+      <LayoutGroup>
+        <div className="mx-auto w-full max-w-[1100px] px-4 pt-20 sm:px-6">
+          {/* полки — своя страница (/aromaty), поэтому главный заголовок страницы; «Витрина» — это 3D-страница /vitrina */}
+          <SectionHead as="h1" id="shelf-title" eyebrow="Полки по настроению" title="Ароматы" className="mb-12 sm:mb-14" />
+        </div>
+
+        {/* стены одна под другой; между ними — светлый шов 3 px (фон обёртки в промежутках) */}
+        <div className="flex flex-col gap-[3px] bg-vt-seam py-[3px] dark:bg-paper">
+          {walls.map(({ mood, list }, w) => {
+            const wall = WALLS[w % WALLS.length];
+            const t = TONE[wall];
             return (
-              <div key={mood} id={`mood-${mood}`} className="mb-6 scroll-mt-24">
-                <h2 className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.3em] text-gold">
-                  <RevealText text={MOOD_TITLE[mood]} stagger={0.1} />
-                  <span aria-hidden className="h-px flex-1 bg-gold/40" />
-                </h2>
-                {chunk(list, per).map((row, r) => (
-                  <div key={r} data-shelf-row className="relative mb-14">
-                    <ul className="relative z-10 grid grid-cols-3 items-end gap-4 px-3 sm:grid-cols-4 sm:gap-8 sm:px-8">
-                      {row.map((a) => (
-                        <li key={a.slug} data-shelf-bottle className="flex flex-col items-center">
-                          {openId === a.slug ? (
-                            <div className="aspect-[2/3] w-full max-w-[170px]" />
-                          ) : (
-                            <motion.button
-                              layoutId={`shelf-${a.slug}`}
-                              type="button"
-                              onClick={() => setOpenId(a.slug)}
-                              aria-label={`${a.brand} ${a.name}, ${price(a)}`}
-                              transition={SPRING}
-                              whileHover={{ y: -6 }}
-                              className="relative aspect-[2/3] w-full max-w-[170px] cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-gold"
-                            >
-                              {/* на полке — одна лёгкая картинка; фото для поворота грузятся только на странице аромата */}
-                              {/* eslint-disable-next-line @next/next/no-img-element -- статический экспорт, картинки уже подготовлены */}
-                              <img
-                                src={thumb(a.slug)}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                draggable={false}
-                                className="absolute inset-0 size-full object-contain object-bottom"
-                              />
-                              {/* отражение в стекле полки: узкая полоска под флаконом — обрезана рамкой (надёжно и в Safari) и тает вниз */}
-                              <span aria-hidden className="refl-shelf pointer-events-none absolute inset-x-0 top-full h-[9%] overflow-hidden opacity-25">
-                                {/* eslint-disable-next-line @next/next/no-img-element -- то же фото, отражённое */}
-                                <img
-                                  src={thumb(a.slug)}
-                                  alt=""
-                                  loading="lazy"
-                                  decoding="async"
-                                  draggable={false}
-                                  // низ флакона — у верхнего края полоски; переворот вокруг этого края — отражение уходит вниз
-                                  className="absolute inset-x-0 bottom-full h-[1111%] w-full object-contain object-bottom"
-                                  style={{ transformOrigin: "50% 100%", transform: "scaleY(-1)" }}
-                                />
-                              </span>
-                            </motion.button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    <GlassShelf />
-                    <div className="mt-6 grid grid-cols-3 gap-4 px-3 sm:grid-cols-4 sm:gap-8 sm:px-8">
-                      {row.map((a) => (
-                        <div key={a.slug} data-shelf-label className="min-w-0 text-center">
-                          <div className="line-clamp-2 text-[10px] font-medium uppercase leading-snug tracking-[0.14em] text-gold sm:truncate sm:text-[11px] sm:tracking-[0.2em]">{a.brand}</div>
-                          <div className="mt-1 line-clamp-2 font-serif text-[16px] leading-tight sm:line-clamp-1 sm:text-[19px]">{a.name}</div>
-                          <div className="mt-0.5 text-[12px] text-soft tabular-nums sm:text-[13px]">{price(a)}</div>
-                        </div>
-                      ))}
+              <div key={mood} id={`mood-${mood}`} className={`relative scroll-mt-16 overflow-x-clip sm:scroll-mt-20 ${WALL_BG[wall]}`}>
+                {wall === "limewash" && <LeafShadow />}
+                <div className="mx-auto w-full max-w-[1280px] px-4 pb-4 pt-12 sm:px-6 sm:pb-6 sm:pt-16">
+                  {/* ширина полки: 80% на широком экране (как на референсе), на планшете 88%, на телефоне — во всю колонку */}
+                  <div className={`@container mx-auto w-full sm:w-[88%] lg:w-[80%] ${BW[per]}`}>
+                    {/* заголовок стены — над полкой, по её левому краю; число ароматов — по правому */}
+                    <div className="flex items-baseline justify-between gap-4">
+                      <RevealText as="h2" text={MOOD_TITLE[mood]} className={`text-[clamp(1.75rem,3.4vw,2.5rem)] font-light leading-none tracking-[-0.01em] ${t.head}`} />
+                      <p className={`shrink-0 text-[11px] font-medium uppercase tracking-[0.24em] ${t.brand}`}>
+                        {list.length} {aromasWord(list.length)}
+                      </p>
                     </div>
+
+                    {spread(list, per).map((row, r) => {
+                      const cols = shelfCols(row.length);
+                      return (
+                        // сверху воздух — 10/75 высоты флакона (на референсе 10% полосы над флаконом в 75%)
+                        <div key={r} data-shelf-row className="relative pb-8 pt-[calc(var(--bw)*0.2)] sm:pb-9">
+                          <ul className="relative z-10 grid items-end" style={{ gridTemplateColumns: cols }}>
+                            {row.map((a, i) => (
+                              <li key={a.slug} data-shelf-bottle className="group relative flex justify-center" style={{ gridColumn: i + 2 }}>
+                                {/* мягкая тень на полке — вправо от флакона (свет сверху слева); когда флакон приподнят, она сжимается */}
+                                <span
+                                  aria-hidden
+                                  className={`pointer-events-none absolute bottom-[-3px] left-1/2 h-[12px] w-[calc(var(--bw)*0.66)] -translate-x-[36%] transition-[opacity,scale] duration-500 group-hover:scale-x-90 group-hover:opacity-50 ${t.shadow}`}
+                                />
+                                {openId === a.slug ? (
+                                  <div className="aspect-[2/3] w-[var(--bw)]" />
+                                ) : (
+                                  <motion.button
+                                    layoutId={`shelf-${a.slug}`}
+                                    type="button"
+                                    onClick={() => setOpenId(a.slug)}
+                                    aria-label={`${a.brand} ${a.name}, ${price(a)}`}
+                                    transition={SPRING}
+                                    whileHover={{ y: -6 }}
+                                    className={`relative aspect-[2/3] w-[var(--bw)] cursor-pointer rounded-xl outline-none focus-visible:ring-2 ${t.ring}`}
+                                  >
+                                    {/* на полке — одна лёгкая картинка; фото для поворота грузятся только на странице аромата */}
+                                    {/* eslint-disable-next-line @next/next/no-img-element -- статический экспорт, картинки уже подготовлены */}
+                                    <img
+                                      src={thumb(a.slug)}
+                                      alt=""
+                                      loading="lazy"
+                                      decoding="async"
+                                      draggable={false}
+                                      className="absolute inset-0 size-full object-contain object-bottom"
+                                    />
+                                    {/* отражение в полке: узкая полоска под флаконом — обрезана рамкой (надёжно и в Safari) и тает вниз */}
+                                    <span aria-hidden className={`refl-shelf pointer-events-none absolute inset-x-0 top-full h-[9%] overflow-hidden ${t.refl}`}>
+                                      {/* eslint-disable-next-line @next/next/no-img-element -- то же фото, отражённое */}
+                                      <img
+                                        src={thumb(a.slug)}
+                                        alt=""
+                                        loading="lazy"
+                                        decoding="async"
+                                        draggable={false}
+                                        // низ флакона — у верхнего края полоски; переворот вокруг этого края — отражение уходит вниз
+                                        className="absolute inset-x-0 bottom-full h-[1111%] w-full object-contain object-bottom"
+                                        style={{ transformOrigin: "50% 100%", transform: "scaleY(-1)" }}
+                                      />
+                                    </span>
+                                  </motion.button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                          {wall === "sand" ? <AcrylicShelf /> : wall === "espresso" ? <SmokedShelf /> : <GlassShelf />}
+                          {/* подписи — под полкой, каждая по оси своего флакона и шириной в его шаг */}
+                          <div className={`grid ${t.labels}`} style={{ gridTemplateColumns: cols }}>
+                            {row.map((a, i) => (
+                              <div key={a.slug} data-shelf-label className="min-w-0 px-1 text-center sm:px-2" style={{ gridColumn: i + 2 }}>
+                                <div className={`line-clamp-2 text-[11px] font-medium uppercase leading-snug tracking-[0.1em] [overflow-wrap:anywhere] sm:tracking-[0.24em] ${t.brand}`}>{a.brand}</div>
+                                <div className={`mt-1.5 line-clamp-2 text-[15px] leading-snug sm:text-[17px] ${t.name}`}>{a.name}</div>
+                                <div className={`mt-1 text-[12px] tabular-nums sm:text-[13px] ${t.price}`}>{price(a)}</div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
+                </div>
               </div>
             );
           })}
@@ -245,45 +336,125 @@ export function PerfumeShelf({ items = ALL, initial = null }: { items?: AromaWit
   );
 }
 
+/** блик, который пробегает по полке, когда она появляется (GSAP) */
+function Glint({ h, amber = false }: { h: string; amber?: boolean }) {
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden ${h}`}>
+      <div
+        data-shelf-glint
+        className={`invisible absolute inset-y-0 left-0 w-[12%] skew-x-[-30deg] ${
+          amber ? "bg-[linear-gradient(90deg,transparent,rgba(255,214,170,0.75),transparent)]" : "bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.95),transparent)]"
+        }`}
+      />
+    </div>
+  );
+}
+
 /**
- * Стеклянная полка — толстое закалённое стекло:
- * верхняя плоскость (видна сверху под углом, с бликом), зеленоватая кромка с яркими гранями,
- * скруглённые торцы, латунные держатели; под полкой — мягкая тень, зелёный отсвет и полоска преломлённого света.
+ * Тонкое прозрачное стекло на двух латунных опорах (известь, травертин): верх почти прозрачный, кромка зеленоватая
+ * (glass-edge), опоры — на 5% длины полки от краёв; на стене под полкой мягкая тень и полоска преломлённого света.
  */
 function GlassShelf() {
-  const brass = "bg-[linear-gradient(to_right,#7d5f2e,#e9cf98_45%,#b48c4c_60%,#7d5f2e)]";
   return (
-    <div aria-hidden data-shelf-glass className="relative -mt-[9px] h-[22px]">
-      {/* блик, который пробегает по стеклу, когда полка появляется (GSAP) */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[21px] overflow-hidden rounded-[3px]">
-        <div data-shelf-glint className="invisible absolute inset-y-0 left-0 w-[12%] skew-x-[-30deg] bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.95),transparent)]" />
-      </div>
-      {/* верхняя плоскость: светлое стекло, к дальнему краю чуть темнее; блик бежит по диагонали */}
-      <div className="absolute inset-x-0 top-0 h-[10px] overflow-hidden rounded-t-[3px] bg-[linear-gradient(to_bottom,rgba(205,226,219,0.35),rgba(236,245,241,0.75)_70%,rgba(255,255,255,0.9))] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-[3px]">
-        <div className="absolute inset-y-0 left-[-10%] w-[45%] skew-x-[-35deg] bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.7),transparent)] opacity-70" />
-        <div className="absolute inset-y-0 left-[58%] w-[10%] skew-x-[-35deg] bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.55),transparent)] opacity-60" />
-      </div>
-      {/* передняя кромка: толстое стекло зеленит, сверху и снизу — яркие грани */}
-      <div className="absolute inset-x-0 top-[10px] h-[11px] rounded-b-[3px] bg-[linear-gradient(to_bottom,#e4f1ec_0%,#a6cdbf_22%,#7fb3a2_55%,#94c2b3_80%,#d3e9e1_100%)] shadow-[0_1px_0_rgba(255,255,255,0.6),0_2px_3px_rgba(40,70,60,0.18)]" />
-      <div className="absolute inset-x-[1px] top-[10px] h-px bg-white/95" />
-      <div className="absolute inset-x-[4%] top-[14px] h-[2px] rounded-full bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.85)_30%,rgba(255,255,255,0.4)_70%,transparent)]" />
-      <div className="absolute inset-x-[2px] top-[19px] h-px bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.75),transparent)]" />
-      {/* торцы: стекло на срезе светлее */}
-      <div className="absolute left-0 top-[2px] h-[19px] w-[3px] rounded-l-[3px] bg-[linear-gradient(to_bottom,#f2f8f6,#b9d8cd)]" />
-      <div className="absolute right-0 top-[2px] h-[19px] w-[3px] rounded-r-[3px] bg-[linear-gradient(to_bottom,#f2f8f6,#b9d8cd)]" />
-      {/* латунные держатели: зажим охватывает стекло, снизу — ножка в стену */}
-      {["left-[7%]", "right-[7%]"].map((pos) => (
-        <div key={pos} className={`absolute top-[6px] ${pos} w-[12px]`}>
-          <div className={`h-[17px] w-full rounded-[2px] ${brass} shadow-[0_2px_3px_rgba(60,40,10,0.3)]`} />
-          <div className={`mx-auto h-[10px] w-[4px] rounded-b-[2px] ${brass}`} />
-          <div className="absolute inset-x-[2px] top-[2px] h-px bg-white/70" />
-        </div>
+    <div aria-hidden data-shelf-glass className="relative isolate -mt-[4px] h-[11px]">
+      <Glint h="h-[10px]" />
+      <div className="absolute inset-x-[1%] top-[10px] h-[30px] bg-[radial-gradient(50%_100%_at_52%_0%,rgba(56,42,30,0.15),transparent)]" />
+      <div className="absolute inset-x-[16%] top-[17px] h-px bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.75),rgba(228,238,226,0.6),transparent)]" />
+      {["left-[5%] -translate-x-1/2", "right-[5%] translate-x-1/2"].map((pos) => (
+        <div
+          key={pos}
+          className={`absolute top-[6px] ${pos} h-[13px] w-[11px] rounded-b-[3px] rounded-t-[1px] bg-[linear-gradient(to_right,#6e4a26,#9a6c3e_22%,#e3c39a_48%,#c2986e_62%,#7e5730)] shadow-[2px_3px_4px_rgba(56,42,30,0.28)]`}
+        />
       ))}
-      {/* под полкой на стене: мягкая тень, зелёный отсвет стекла и полоска преломлённого света */}
-      <div className="absolute inset-x-[2%] top-[22px] h-[46px] bg-[radial-gradient(50%_100%_at_50%_0%,rgba(55,85,75,0.16),transparent)]" />
-      <div className="absolute inset-x-[10%] top-[24px] h-[22px] bg-[radial-gradient(50%_100%_at_50%_0%,rgba(120,190,165,0.22),transparent)]" />
-      <div className="absolute inset-x-[18%] top-[34px] h-px bg-[linear-gradient(to_right,transparent,rgba(255,255,255,0.9),rgba(200,240,225,0.8),transparent)] blur-[0.5px]" />
+      <div className="absolute inset-x-[3px] top-0 h-[5px] bg-[linear-gradient(to_bottom,rgba(214,224,214,0.3),rgba(246,249,245,0.8))] [clip-path:polygon(0.4%_0,99.6%_0,100%_100%,0_100%)]" />
+      <div className="absolute inset-x-0 top-[5px] h-[5px] rounded-[1.5px] bg-[linear-gradient(to_bottom,#f4f6f1,#c9cdbf_35%,#b3b5a6_70%,#d9ddd2)] shadow-[0_1px_2px_rgba(56,42,30,0.18)]" />
+      <div className="absolute inset-x-[2px] top-[5px] h-px bg-white/90" />
     </div>
+  );
+}
+
+/**
+ * Толстый акрил (песок): светлый торец со скошенными концами, по нижней грани — светящаяся полоса,
+ * тёплый свет (glow-warm) ложится на стену под полкой.
+ */
+function AcrylicShelf() {
+  return (
+    <div aria-hidden data-shelf-glass className="relative isolate -mt-[5px] h-[21px]">
+      <Glint h="h-[20px]" />
+      <div className="absolute -inset-x-[2%] top-[18px] h-[58px] bg-[radial-gradient(50%_100%_at_50%_0%,rgba(254,236,205,0.95),rgba(254,236,205,0.4)_40%,transparent)]" />
+      <div className="absolute inset-x-[4px] top-0 h-[6px] bg-[linear-gradient(to_bottom,rgba(250,243,234,0.45),rgba(255,251,245,0.95))] [clip-path:polygon(0.5%_0,99.5%_0,100%_100%,0_100%)]" />
+      <div className="absolute inset-x-0 top-[6px] h-[13px] bg-[linear-gradient(to_bottom,#fffbf5,#f2e8db_30%,#e6d7c5_70%,#f7ecdc)] [clip-path:polygon(10px_0,calc(100%_-_10px)_0,100%_40%,calc(100%_-_10px)_100%,10px_100%,0_40%)]" />
+      {/* скошенные торцы: грань светлая сверху и уходит в цвет торца (acrylic-edge) */}
+      <div className="absolute left-0 top-[6px] h-[13px] w-[10px] bg-[linear-gradient(135deg,#ffffff,#e4d3c0_45%,#b99f84)] [clip-path:polygon(100%_0,100%_100%,0_40%)]" />
+      <div className="absolute right-0 top-[6px] h-[13px] w-[10px] bg-[linear-gradient(225deg,#ffffff,#e4d3c0_45%,#b99f84)] [clip-path:polygon(0_0,100%_40%,0_100%)]" />
+      <div className="absolute inset-x-[10px] top-[6px] h-px bg-white/90" />
+      <div className="absolute inset-x-[1.5%] top-[18px] h-[2px] rounded-full bg-[#fff4df] shadow-[0_0_8px_2px_rgba(254,236,205,0.9)]" />
+    </div>
+  );
+}
+
+/**
+ * Дымчатое стекло на тёмной стене (эспрессо): тёмная плита с тёплым бликом по кромке; янтарный свет (glow-amber)
+ * снизу ложится на стену, а стена за флаконами у полки теплеет (espresso-lit).
+ */
+function SmokedShelf() {
+  return (
+    <div aria-hidden data-shelf-glass className="relative isolate -mt-[4px] h-[11px]">
+      <div className="absolute inset-x-[3%] bottom-full h-[110px] bg-[radial-gradient(55%_100%_at_50%_100%,rgba(121,82,52,0.55),transparent)]" />
+      <Glint h="h-[10px]" amber />
+      <div className="absolute -inset-x-[2%] top-[10px] h-[40px] bg-[radial-gradient(50%_100%_at_50%_0%,rgba(216,153,92,0.55),rgba(121,82,52,0.22)_45%,transparent)]" />
+      <div className="absolute inset-x-[3px] top-0 h-[5px] bg-[linear-gradient(to_bottom,rgba(96,70,50,0.55),rgba(72,52,36,0.95))] [clip-path:polygon(0.4%_0,99.6%_0,100%_100%,0_100%)]" />
+      <div className="absolute inset-x-0 top-[5px] h-[5px] rounded-[1.5px] bg-[linear-gradient(to_bottom,#4a3524,#2c1a0b_45%,#1f1207)]" />
+      <div className="absolute inset-x-[2px] top-[5px] h-px bg-[rgba(255,214,170,0.35)]" />
+      <div className="absolute inset-x-[1%] top-[10px] h-px bg-[rgba(216,153,92,0.9)] shadow-[0_0_8px_2px_rgba(216,153,92,0.55)]" />
+    </div>
+  );
+}
+
+/** листья ветки вдоль кривой: [доля пути, сторона, длина листа] — рассчитаны один раз, одинаково на сервере и в браузере */
+const LEAVES = (() => {
+  const P = [
+    [-20, 6],
+    [90, 30],
+    [190, 96],
+    [330, 210],
+  ];
+  const at = (t: number) => {
+    const u = 1 - t;
+    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    return [0, 1].map((d) => k.reduce((s, c, i) => s + c * P[i][d], 0));
+  };
+  const list: [number, number, number, number, number][] = [];
+  [0.1, 0.18, 0.26, 0.34, 0.42, 0.5, 0.58, 0.66, 0.74, 0.82, 0.9].forEach((t, i) => {
+    const [x, y] = at(t);
+    const [x2, y2] = at(t + 0.01);
+    const dir = (Math.atan2(y2 - y, x2 - x) * 180) / Math.PI;
+    const side = i % 2 ? 1 : -1;
+    const len = 20 + ((i * 7) % 9);
+    const ang = dir + side * (38 + ((i * 11) % 14));
+    const rad = (ang * Math.PI) / 180;
+    list.push([+(x + Math.cos(rad) * len).toFixed(1), +(y + Math.sin(rad) * len).toFixed(1), +ang.toFixed(1), len, 7 + (i % 3)]);
+  });
+  return list;
+})();
+
+/** тень листвы в левом верхнем углу известковой стены (как на референсе): размыта, едва заметна, чуть покачивается */
+function LeafShadow() {
+  const id = `vt-leaf${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return (
+    <svg aria-hidden viewBox="0 0 360 240" className="vt-leaves pointer-events-none absolute left-0 top-0 w-[min(62vw,440px)] opacity-[0.1]">
+      <defs>
+        <filter id={id} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="4.5" />
+        </filter>
+      </defs>
+      <g filter={`url(#${id})`} fill="#3a2a1c">
+        <path d="M-20 6 C 90 30, 190 96, 330 210" fill="none" stroke="#3a2a1c" strokeWidth="3" />
+        {LEAVES.map(([x, y, a, rx, ry], i) => (
+          <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} transform={`rotate(${a} ${x} ${y})`} />
+        ))}
+      </g>
+    </svg>
   );
 }
 
