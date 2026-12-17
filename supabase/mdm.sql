@@ -5,6 +5,36 @@
 -- Как выполнить: Supabase → SQL Editor → New query → вставить весь файл → Run. Повторный запуск безопасен.
 -- Таблицы BeautyBrand этот файл не трогает.
 
+-- ——— сотрудницы и проверка «это админ?» ———
+-- Обычно они уже есть (admin.sql BeautyBrand) — тогда блок ничего не меняет.
+-- Если базы BeautyBrand нет (новый пустой проект) — создаются здесь, чтобы файл работал и сам по себе.
+create table if not exists public.admins (
+  user_id  uuid primary key references auth.users (id) on delete cascade,
+  name     text not null check (char_length(name) between 1 and 40)
+);
+alter table public.admins enable row level security;
+do $$
+begin
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'is_admin' and p.pronargs = 0) then
+    execute $f$
+      create function public.is_admin() returns boolean
+      language sql stable security definer set search_path = public as
+      'select exists (select 1 from public.admins where user_id = auth.uid())'
+    $f$;
+    grant execute on function public.is_admin() to anon, authenticated;
+  end if;
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'public' and p.proname = 'my_name' and p.pronargs = 0) then
+    execute $f$
+      create function public.my_name() returns text
+      language sql stable security definer set search_path = public as
+      'select name from public.admins where user_id = auth.uid()'
+    $f$;
+    grant execute on function public.my_name() to authenticated;
+  end if;
+end $$;
+
 -- ——— заказы из корзины сайта ———
 create table if not exists public.mdm_orders (
   id          bigint generated always as identity primary key,
